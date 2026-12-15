@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>위스키 티어</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#f2f2f2;--mut:#9b9b9b;--line:#2a2a2a;--acc:#ffdf7f;--cs:128px;--lw:150px;--nf:17px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans KR',system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+@media (max-width:600px){:root{--cs:86px;--lw:58px;--nf:12px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between;padding:22px 16px 14px}
+.top h1{margin:0;font:900 clamp(28px,4vw,44px)/1.05 'Noto Sans KR',sans-serif;letter-spacing:-.02em}
+.top p{margin:6px 0 0;color:var(--mut);font-size:15px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools button,.btn{min-height:44px;padding:0 16px;border:1px solid #333;background:#161616;border-radius:8px;white-space:nowrap}
+.tools button:hover,.btn:hover{background:#1f1f1f}
+.tools button:disabled{opacity:.4;cursor:default}
+.pri{background:var(--acc)!important;color:#111!important;border-color:var(--acc)!important;font-weight:700}
+.dan{color:#ff8f8f}
+#sv{color:var(--mut);font-size:13px;min-width:7em}
+body.app .top{padding-top:44px;app-region:drag;-webkit-app-region:drag}
+body.app .top button{app-region:no-drag;-webkit-app-region:no-drag}
+</style>
+<header class="top">
+  <div>
+    <h1>내 위스키 티어</h1>
+    <p id="stat">불러오는 중…</p>
+  </div>
+  <div class="tools">
+    <button type="button" id="add" class="pri">+ 위스키 추가</button>
+    <button type="button" id="fill">사진 채우기</button>
+    <button type="button" id="undo" disabled>되돌리기</button>
+    <button type="button" id="reset">전부 미분류로</button>
+    <button type="button" id="login" class="pri" hidden>Google로 로그인</button>
+    <button type="button" id="logout" hidden>로그아웃</button>
+    <span id="sv" aria-live="polite"></span>
+  </div>
+</header>
+
+<style>
+main{padding:0 16px 48px}
+.row{display:grid;grid-template-columns:var(--lw) minmax(0,1fr);gap:3px;margin-bottom:3px}
+.lab{border:0;border-radius:0;display:grid;place-items:center;min-height:var(--cs);padding:4px;color:#111;font:500 clamp(20px,2.6vw,30px)/1.05 'Noto Sans KR',sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.lab:hover{filter:brightness(1.06)}
+.zone{display:flex;flex-wrap:wrap;align-content:flex-start;background:#101010;min-height:var(--cs)}
+.card{position:relative;flex:none;width:var(--cs);height:var(--cs);background:#fff;display:grid;place-items:center;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden;outline-offset:-3px}
+.card:nth-child(even){background:#f4f4f4}
+.pic{position:absolute;inset:0;display:grid;place-items:center;padding:6px}
+.pic svg{height:100%;width:auto;display:block}
+.pic img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.nm{position:relative;z-index:1;padding:0 5px;text-align:center;color:#111;font:900 var(--nf)/1.18 'Noto Sans KR',sans-serif;-webkit-text-stroke:3.5px #fff;paint-order:stroke fill;text-shadow:0 0 2px #fff;word-break:keep-all;overflow-wrap:anywhere}
+.card.drop{outline:3px solid #7fbfff}
+.card.nophoto .pic{opacity:.45}
+.tag{position:absolute;top:4px;right:4px;z-index:2;background:#111;color:#fff;font:700 11px/1 'Noto Sans KR',sans-serif;padding:4px 5px;border-radius:4px}
+.card.src{display:none}
+.ph{flex:none;width:var(--cs);height:var(--cs);background:#2a2a2a;outline:2px dashed var(--acc);outline-offset:-5px}
+.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;box-shadow:0 14px 34px rgba(0,0,0,.7);opacity:.95}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
+#addTier{margin-top:6px;width:100%;min-height:44px;background:transparent;border:1px dashed #333;border-radius:0;color:var(--mut)}
+#addTier:hover{color:var(--ink);border-color:#555}
+.poolwrap{margin-top:26px;background:#151515;padding:12px}
+.poolwrap h2{margin:0 0 10px;font:700 17px/1.3 'Noto Sans KR',sans-serif}
+.poolwrap h2 span{color:var(--mut);font-weight:400;margin-left:6px}
+.pool{background:transparent;min-height:var(--cs)}
+.empty{margin:0;padding:14px;color:var(--mut)}
+.hint{color:var(--mut);font-size:14px;margin:14px 0 0}
+</style>
+<main>
+  <section id="board" aria-label="티어"></section>
+  <button type="button" id="addTier">+ 티어 추가</button>
+  <section class="poolwrap" aria-label="미분류">
+    <h2>미분류<span id="pc"></span></h2>
+    <div id="pool" class="zone pool" data-t=""></div>
+  </section>
+  <p class="hint">카드를 끌어서 원하는 티어에 놓으세요. 같은 줄 안에서 순서도 바꿀 수 있어요. 사진은 ‘사진 채우기’에서 한 병씩 넣거나, 복사한 이미지를 카드에 마우스를 올린 채 ⌘V로 붙여넣으면 돼요. 사진 파일을 카드 위에 끌어다 놓아도 됩니다. 카드를 누르면 이름·메모를 고칠 수 있어요. 티어 이름 칸을 누르면 이름과 색을 바꿀 수 있어요. 휴대폰에서는 카드를 길게 누른 뒤 끌면 됩니다. Ctrl/⌘+Z로 되돌리기.</p>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:16px}
+.sheet{background:#161616;border:1px solid #2e2e2e;border-radius:14px;width:min(700px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:20px}
+.sheet.small{width:min(420px,100%)}
+.dh{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.dh h2{margin:0;font:700 20px/1.3 'Noto Sans KR',sans-serif}
+.x{width:44px;height:44px;border:0;background:transparent;font-size:26px;line-height:1;color:var(--mut)}
+.dg{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px}
+@media (max-width:600px){.dg{grid-template-columns:minmax(0,1fr)}}
+.pv{width:200px;height:200px;margin:0 auto;background:#fff;border-radius:8px;display:grid;place-items:center;padding:10px;position:relative}
+.pv svg{height:100%;width:auto}
+.pv img{max-width:100%;max-height:100%;object-fit:contain}
+.pv.drop{outline:3px solid #7fbfff}
+.pb{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center}
+.sm{font-size:13px;color:var(--mut);margin:8px 0 0;text-align:center}
+label{display:grid;gap:6px;font-size:14px;color:#bdbdbd;margin-bottom:12px}
+input,select,textarea{width:100%;font-size:16px;background:#0c0c0c;border:1px solid #343434;border-radius:8px;min-height:44px;padding:9px 11px}
+textarea{resize:vertical;line-height:1.5}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.df{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.df span{flex:1}
+.sw{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 16px}
+.swc{width:44px;height:44px;border-radius:50%;border:3px solid transparent;padding:0}
+.swc[aria-pressed=true]{border-color:#fff;box-shadow:inset 0 0 0 3px #000}
+.tb{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+</style>
+<div class="ov" id="ovI" hidden>
+  <form class="sheet" id="fI" autocomplete="off">
+    <div class="dh"><h2 id="tI">위스키 편집</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+    <div class="dg">
+      <div>
+        <div class="pv" id="pv"></div>
+        <div class="pb" id="pb">
+          <button type="button" class="btn" id="up">사진 올리기</button>
+          <button type="button" class="btn" id="rm">사진 빼기</button>
+          <input type="file" id="file" accept="image/*" hidden>
+        </div>
+        <p class="sm" id="upn">사진을 여기에 끌어다 놓거나 붙여넣기(⌘V)해도 돼요</p>
+        <p class="sm"><a id="iG" target="_blank" rel="noopener">구글 이미지에서 찾기 ↗</a></p>
+      </div>
+      <div>
+        <label>이름<input id="iName" required maxlength="40"></label>
+        <div class="two">
+          <label>영문명<input id="iEn" maxlength="80"></label>
+          <label>배지 (예: 샘플러)<input id="iTag" maxlength="10"></label>
+        </div>
+        <div class="two">
+          <label>캐스크<select id="iSty"></select></label>
+          <label>티어<select id="iTier"></select></label>
+        </div>
+        <label>메모<textarea id="iMemo" rows="4" maxlength="600"></textarea></label>
+      </div>
+    </div>
+    <div class="df">
+      <button type="button" class="btn dan" id="del">삭제</button><span></span>
+      <button type="button" class="btn" data-close>취소</button>
+      <button class="btn pri">저장</button>
+    </div>
+  </form>
+</div>
+
+<div class="ov" id="ovT" hidden>
+  <form class="sheet small" id="fT" autocomplete="off">
+    <div class="dh"><h2>티어 편집</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+    <label>이름<input id="tName" required maxlength="8"></label>
+    <div class="sw" id="sw" aria-label="색"></div>
+    <div class="tb">
+      <button type="button" class="btn" id="tUp">↑ 위로</button>
+      <button type="button" class="btn" id="tDn">↓ 아래로</button>
+      <button type="button" class="btn" id="tAdd">아래에 새 티어</button>
+    </div>
+    <div class="df">
+      <button type="button" class="btn dan" id="tDel">티어 삭제</button><span></span>
+      <button type="button" class="btn" data-close>취소</button>
+      <button class="btn pri">저장</button>
+    </div>
+  </form>
+</div>
+
+<style>
+.pfill{display:grid;grid-template-columns:260px minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:600px){.pfill{grid-template-columns:minmax(0,1fr)}}
+.pv.big{width:260px;height:260px}
+.pname{margin:0;font:900 26px/1.2 'Noto Sans KR',sans-serif}
+.pen{margin:4px 0 14px;color:var(--mut)}
+a{color:#9fd0ff}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;color:#111}
+.steps{margin:14px 0 6px;padding-left:20px;color:#cfcfcf;font-size:15px}
+.steps li{margin-bottom:4px}
+#pMsg{text-align:start;min-height:1.5em}
+.chk{display:flex;align-items:center;gap:8px;margin:0;color:#cfcfcf}
+.chk input{width:20px;min-height:20px;height:20px}
+</style>
+<div class="ov" id="ovP" hidden>
+  <div class="sheet">
+    <div class="dh"><h2>사진 채우기 <span id="pN" style="color:var(--mut);font-weight:400"></span></h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+    <div class="pfill">
+      <div>
+        <div class="pv big" id="pPv"></div>
+        <div class="pb"><button type="button" class="btn" id="pFile">파일에서 고르기</button><input type="file" id="pIn" accept="image/*" hidden></div>
+      </div>
+      <div>
+        <p class="pname" id="pName"></p>
+        <p class="pen" id="pEn"></p>
+        <a class="btn pri" id="pLink" target="_blank" rel="noopener">구글 이미지에서 찾기 ↗</a>
+        <ol class="steps">
+          <li>열린 브라우저에서 마음에 드는 병 사진을 우클릭 → <b>이미지 복사</b></li>
+          <li>이 창으로 돌아와 <b>⌘V</b> (Windows는 Ctrl+V)</li>
+          <li>배경 여백은 자동으로 잘라내고, 저장되면 다음 병으로 넘어가요</li>
+        </ol>
+        <p class="sm" id="pMsg" aria-live="polite"></p>
+        <div class="df">
+          <button type="button" class="btn" id="pPrev">← 이전</button>
+          <button type="button" class="btn" id="pNext">다음 →</button><span></span>
+          <label class="chk"><input type="checkbox" id="pOnly" checked>사진 없는 병만</label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {getFirestore,doc,collection,setDoc,deleteDoc,onSnapshot,writeBatch} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const FB_CONFIG={
+  apiKey:"AIzaSyDB-LYbL_-tDqcXwQhAhKVy-hZ7YwZMvms",
+  authDomain:"whiskey-rank.firebaseapp.com",
+  projectId:"whiskey-rank",
+  storageBucket:"whiskey-rank.firebasestorage.app",
+  messagingSenderId:"225226868341",
+  appId:"1:225226868341:web:876d9de54f892f4d781a3c"
+};
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hex=(c,d)=>/^#[0-9a-f]{6}$/i.test(c||'')?c:d;
+const DEF_TIERS=[['s','S','#ff7f7f'],['ap','A+','#ffbf7f'],['a','A','#ffdf7f'],['bp','B+','#ffff7f'],['b','B','#bfff7f'],['c','C','#7fff7f']].map(([id,name,color])=>({id,name,color}));
+const PAL=['#ff7f7f','#ffbf7f','#ffdf7f','#ffff7f','#bfff7f','#7fff7f','#7fffff','#7fbfff','#7f7fff','#ff7fff','#bf7fbf','#cfcfcf'];
+const STY={sherry:'셰리 캐스크',mix:'셰리 + 버번',bourbon:'버번 캐스크',wine:'와인·포트 캐스크',peat:'피티드',blend:'블렌디드',world:'일본·아일랜드·미국'};
+const LIQ={sherry:'#6b1d0b',mix:'#9c4c17',bourbon:'#c98b2c',wine:'#8a2a1e',peat:'#b7832e',blend:'#ad6820',world:'#c0782a'};
+const styOf=w=>STY[w.style]?w.style:(w.style==='japan'?'world':'mix');
+const gimg=w=>'https://www.google.com/search?tbm=isch&q='+encodeURIComponent((w.en||w.name)+' bottle');
+const SEED=[{"id":"b01","name":"맥캘란 12 셰리오크","en":"Macallan 12 Sherry Oak","style":"sherry","label":"#ece3cf","shape":"round","tag":"","memo":"","tier":"","order":1000,"img":""},{"id":"b02","name":"맥캘란 12 셰리오크 110","en":"Macallan 12 Sherry Oak 110 Proof","style":"sherry","label":"#e6dcc4","shape":"round","tag":"","memo":"","tier":"","order":2000,"img":""},{"id":"b03","name":"맥캘란 12 더블캐스크","en":"Macallan 12 Double Cask","style":"mix","label":"#f1ebdf","shape":"round","tag":"","memo":"","tier":"","order":3000,"img":""},{"id":"b04","name":"맥캘란 18 셰리오크","en":"Macallan 18 Sherry Oak","style":"sherry","label":"#e9dfc9","shape":"round","tag":"","memo":"","tier":"","order":4000,"img":""},{"id":"b05","name":"글렌드로낙 12","en":"GlenDronach 12 Original","style":"sherry","label":"#2a2522","shape":"round","tag":"","memo":"","tier":"","order":5000,"img":""},{"id":"b06","name":"글렌드로낙 15","en":"GlenDronach 15 Revival","style":"sherry","label":"#2a2522","shape":"round","tag":"현행","memo":"","tier":"","order":6000,"img":""},{"id":"b07","name":"글렌드로낙 15 리바이벌","en":"GlenDronach 15 Revival 2019","style":"sherry","label":"#2a2522","shape":"round","tag":"2019","memo":"2019.02.05 09:27 병입 · 개봉, 약 80% 남음","tier":"","order":7000,"img":""},{"id":"b08","name":"글렌드로낙 18","en":"GlenDronach 18 Allardice","style":"sherry","label":"#2a2522","shape":"round","tag":"","memo":"","tier":"","order":8000,"img":""},{"id":"b09","name":"글렌드로낙 오드 투 더 다크","en":"GlenDronach Ode to the Dark","style":"sherry","label":"#151212","shape":"round","tag":"","memo":"","tier":"","order":9000,"img":""},{"id":"b10","name":"글렌알라키 10 CS","en":"GlenAllachie 10 Cask Strength Batch 13","style":"mix","label":"#1b2a44","shape":"round","tag":"배치13","memo":"","tier":"","order":10000,"img":""},{"id":"b11","name":"글렌알라키 15","en":"GlenAllachie 15","style":"sherry","label":"#1b2a44","shape":"round","tag":"","memo":"","tier":"","order":11000,"img":""},{"id":"b12","name":"글렌알라키 18","en":"GlenAllachie 18","style":"mix","label":"#1b2a44","shape":"round","tag":"","memo":"","tier":"","order":12000,"img":""},{"id":"b13","name":"글렌피딕 12","en":"Glenfiddich 12","style":"mix","label":"#e9e4d8","shape":"round","tag":"","memo":"","tier":"","order":13000,"img":""},{"id":"b14","name":"글렌피딕 15 솔레라","en":"Glenfiddich 15 Solera","style":"mix","label":"#8a2a2a","shape":"round","tag":"","memo":"","tier":"","order":14000,"img":""},{"id":"b15","name":"글렌피딕 18","en":"Glenfiddich 18","style":"mix","label":"#3a2a4a","shape":"round","tag":"","memo":"","tier":"","order":15000,"img":""},{"id":"b16","name":"글렌리벳 12","en":"The Glenlivet 12","style":"bourbon","label":"#efe8d8","shape":"round","tag":"","memo":"","tier":"","order":16000,"img":""},{"id":"b17","name":"글렌모렌지 오리지널","en":"Glenmorangie The Original 12","style":"bourbon","label":"#f2ecdc","shape":"tall","tag":"샘플러","memo":"","tier":"","order":17000,"img":""},{"id":"b18","name":"글렌모렌지 14 퀸타루반","en":"Glenmorangie Quinta Ruban 14","style":"wine","label":"#4a1f2a","shape":"tall","tag":"","memo":"","tier":"","order":18000,"img":""},{"id":"b19","name":"글렌모렌지 15 라산타","en":"Glenmorangie Lasanta 15","style":"sherry","label":"#6a1f1f","shape":"tall","tag":"샘플러","memo":"","tier":"","order":19000,"img":""},{"id":"b20","name":"글렌모렌지 16 더 넥타","en":"Glenmorangie The Nectar 16","style":"wine","label":"#e3c66a","shape":"tall","tag":"","memo":"","tier":"","order":20000,"img":""},{"id":"b21","name":"탐듀 12","en":"Tamdhu 12","style":"sherry","label":"#efe6d4","shape":"round","tag":"샘플러","memo":"","tier":"","order":21000,"img":""},{"id":"b22","name":"탐듀 15","en":"Tamdhu 15","style":"sherry","label":"#1d2b4a","shape":"round","tag":"","memo":"","tier":"","order":22000,"img":""},{"id":"b23","name":"탐듀 18","en":"Tamdhu 18","style":"sherry","label":"#1d2b4a","shape":"round","tag":"","memo":"","tier":"","order":23000,"img":""},{"id":"b24","name":"발베니 16 프렌치오크","en":"Balvenie 16 French Oak","style":"wine","label":"#efe6d0","shape":"round","tag":"","memo":"","tier":"","order":24000,"img":""},{"id":"b25","name":"달모어 15","en":"Dalmore 15","style":"sherry","label":"#1a1a1a","shape":"round","tag":"","memo":"","tier":"","order":25000,"img":""},{"id":"b26","name":"글렌그란트 15","en":"Glen Grant 15 Batch Strength","style":"bourbon","label":"#e8dcc0","shape":"tall","tag":"","memo":"","tier":"","order":26000,"img":""},{"id":"b27","name":"글렌고인 15","en":"Glengoyne 15","style":"mix","label":"#1f3b2c","shape":"round","tag":"","memo":"","tier":"","order":27000,"img":""},{"id":"b28","name":"글렌파클라스 17","en":"Glenfarclas 17","style":"sherry","label":"#efe6d0","shape":"round","tag":"","memo":"","tier":"","order":28000,"img":""},{"id":"b29","name":"부나하벤 12","en":"Bunnahabhain 12","style":"mix","label":"#e8dcc0","shape":"round","tag":"","memo":"","tier":"","order":29000,"img":""},{"id":"b30","name":"아벨라워 아부나","en":"Aberlour A'Bunadh Batch 79","style":"sherry","label":"#e9ddc2","shape":"round","tag":"배치79","memo":"","tier":"","order":30000,"img":""},{"id":"b31","name":"스프링뱅크 10","en":"Springbank 10","style":"mix","label":"#ece6d6","shape":"round","tag":"","memo":"","tier":"","order":31000,"img":""},{"id":"b32","name":"에드라두어 12 CS","en":"Edradour Caledonia 12 Cask Strength Batch 8","style":"sherry","label":"#1a1a1a","shape":"round","tag":"배치8","memo":"","tier":"","order":32000,"img":""},{"id":"b33","name":"글렌글라사 15","en":"Glenglassaugh 15","style":"mix","label":"#e9e2d2","shape":"round","tag":"","memo":"","tier":"","order":33000,"img":""},{"id":"b34","name":"벤리악 12","en":"Benriach The Twelve","style":"mix","label":"#d8e4ec","shape":"round","tag":"","memo":"","tier":"","order":34000,"img":""},{"id":"b35","name":"벤리악 16","en":"Benriach The Sixteen","style":"mix","label":"#e0d8c8","shape":"round","tag":"","memo":"","tier":"","order":35000,"img":""},{"id":"b36","name":"라가불린 16","en":"Lagavulin 16","style":"peat","label":"#efe6d0","shape":"round","tag":"","memo":"","tier":"","order":36000,"img":""},{"id":"b37","name":"하이랜드파크 12","en":"Highland Park 12 Viking Honour","style":"peat","label":"#1f1f1f","shape":"round","tag":"샘플러","memo":"","tier":"","order":37000,"img":""},{"id":"b38","name":"하이랜드파크 18","en":"Highland Park 18 Viking Pride","style":"peat","label":"#1f1f1f","shape":"round","tag":"샘플러","memo":"","tier":"","order":38000,"img":""},{"id":"b39","name":"하이랜드파크 CS","en":"Highland Park Cask Strength","style":"peat","label":"#1f1f1f","shape":"round","tag":"샘플러","memo":"","tier":"","order":39000,"img":""},{"id":"b40","name":"조니워커 블랙","en":"Johnnie Walker Black Label","style":"blend","label":"#121212","shape":"square","tag":"","memo":"","tier":"","order":40000,"img":""},{"id":"b41","name":"조니워커 더블블랙","en":"Johnnie Walker Double Black","style":"blend","label":"#2b2b2b","shape":"square","tag":"","memo":"","tier":"","order":41000,"img":""},{"id":"b42","name":"조니워커 골드 리저브","en":"Johnnie Walker Gold Label Reserve","style":"blend","label":"#c9a24a","shape":"square","tag":"","memo":"","tier":"","order":42000,"img":""},{"id":"b43","name":"조니워커 블루","en":"Johnnie Walker Blue Label","style":"blend","label":"#1f3f8f","shape":"square","tag":"","memo":"","tier":"","order":43000,"img":""},{"id":"b44","name":"레드브레스트 PX","en":"Redbreast PX Edition","style":"world","label":"#e4d6b8","shape":"round","tag":"","memo":"","tier":"","order":44000,"img":""},{"id":"b45","name":"야마자키 DR","en":"Yamazaki Distiller's Reserve","style":"world","label":"#f4f1ea","shape":"tall","tag":"","memo":"","tier":"","order":45000,"img":""},{"id":"b46","name":"카미키","en":"Kamiki Japanese Whisky","style":"world","label":"#efe9dc","shape":"tall","tag":"","memo":"","tier":"","order":46000,"img":""},{"id":"b47","name":"우드포드 더블오크","en":"Woodford Reserve Double Oaked","style":"world","label":"#2a1a12","shape":"round","tag":"","memo":"","tier":"","order":47000,"img":""}];
+
+let tiers=DEF_TIERS.map(t=>({...t})),items=new Map(),mode='loading',hist=[],recent=new Map(),pend=0,lastErr=null,needRender=false,pd=null,lt=0;
+
+/* ---------- drawing ---------- */
+function bottle(w){
+  const L=LIQ[styOf(w)],lab=hex(w.label,'#efe8da'),k=('k'+String(w.id||'n')).replace(/[^\w-]/g,'');
+  const SH={
+    round:['M26 3h8v8h-8z','M27 11h6v24c0 7 15 9 15 21v76a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V56c0-12 15-14 15-21z','<rect x="12" y="72" width="36" height="40"/>'],
+    tall:['M26 1h8v11h-8z','M27.5 12h5v30c0 6 11 8 11 17v73a4 4 0 0 1-4 4h-19a4 4 0 0 1-4-4V59c0-9 11-11 11-17z','<rect x="16.5" y="76" width="27" height="36"/>'],
+    square:['M25 4h10v9H25z','M27 13h6v17c0 5 17 7 17 15v91H10V45c0-8 17-10 17-15z','<rect x="0" y="80" width="60" height="24" transform="rotate(-18 30 92)"/>']
+  };
+  const s=SH[w.shape]||SH.round;
+  return `<svg viewBox="0 0 60 140" aria-hidden="true"><defs><clipPath id="${k}"><path d="${s[1]}"/></clipPath></defs><path d="${s[1]}" fill="${L}"/><g clip-path="url(#${k})"><rect width="60" height="46" fill="#fff" opacity=".3"/><g fill="${lab}">${s[2]}</g><rect x="15" y="50" width="3.5" height="80" rx="1.75" fill="#fff" opacity=".28"/></g><path d="${s[1]}" fill="none" stroke="#000" stroke-opacity=".35"/><path d="${s[0]}" fill="#20140f"/></svg>`;
+}
+const srcOf=w=>w.imgData||'';
+const tierOf=w=>tiers.some(t=>t.id===w.tier)?w.tier:'';
+const list=t=>[...items.values()].filter(w=>tierOf(w)===t).sort((a,b)=>(a.order-b.order)||(a.id<b.id?-1:1));
+function card(w){
+  const src=srcOf(w);
+  return `<div class="card${src?'':' nophoto'}" tabindex="0" data-id="${esc(w.id)}" title="${esc([w.en,STY[styOf(w)],w.memo].filter(Boolean).join(' · '))}"><div class="pic">${src?`<img src="${esc(src)}" alt="" draggable="false">`:bottle(w)}</div><span class="nm">${esc(w.name)}</span>${w.tag?`<span class="tag">${esc(w.tag)}</span>`:''}</div>`;
+}
+function render(){
+  if(pd&&pd.started){needRender=true;return}
+  needRender=false;
+  $('#board').innerHTML=tiers.map(t=>`<div class="row"><button type="button" class="lab" data-tid="${esc(t.id)}" style="background:${hex(t.color,'#cfcfcf')}" aria-label="${esc(t.name)} 티어 편집">${esc(t.name)}</button><div class="zone" data-t="${esc(t.id)}">${list(t.id).map(card).join('')}</div></div>`).join('');
+  const p=list('');
+  $('#pool').innerHTML=p.map(card).join('')||(mode==='signedout'?'<p class="empty">Google로 로그인하면 내 위스키 목록이 나와요.</p>':mode==='loading'?'<p class="empty">불러오는 중…</p>':items.size?'<p class="empty">모든 병이 자리를 찾았어요.</p>':'<p class="empty">아직 위스키가 없어요. <button type="button" class="btn pri" id="seedBtn">내 위스키 47병 불러오기</button> 또는 ‘+ 위스키 추가’로 시작하세요.</p>');
+  for(const b of ['add','fill','reset'])$('#'+b).disabled=mode!=='db';
+  $('#pc').textContent=p.length?p.length+'병':'';
+  $('#stat').textContent=mode==='signedout'?'로그인이 필요해요':mode==='loading'?'불러오는 중…':`${items.size}병 · 티어에 놓인 병 ${items.size-p.length} · 미분류 ${p.length}`;
+  const miss=[...items.values()].filter(w=>!srcOf(w)).length;
+  $('#fill').textContent=miss?`사진 채우기 (${miss})`:'사진 바꾸기';
+  if(!$('#ovP').hidden)pShow();
+}
+function status(){
+  const el=$('#sv');
+  if(mode!=='db')el.textContent='';
+  else el.textContent=pend?'저장 중…':lastErr?'저장 실패 — 다시 시도해 주세요':'저장됨';
+}
+
+/* ---------- storage ---------- */
+const fb=initializeApp(FB_CONFIG),auth=getAuth(fb),fs=getFirestore(fb);
+let uid=null,unsubs=[];
+const clean=w=>({id:w.id,name:w.name,en:w.en||'',tag:w.tag||'',style:w.style||'mix',label:w.label||'',shape:w.shape||'round',tier:w.tier||'',order:+w.order||0,imgData:w.imgData||'',memo:w.memo||''});
+const wq={};
+const wRef=id=>doc(fs,'users',uid,'whiskies',id);
+const bRef=()=>doc(fs,'users',uid,'config','board');
+function write(ref,data,key){
+  pend++;lastErr=null;status();
+  wq[ref.path]=(wq[ref.path]||Promise.resolve()).then(()=>data?setDoc(ref,data):deleteDoc(ref)).catch(e=>{lastErr=e;recent.delete(key)}).finally(()=>{pend--;status()});
+}
+function persist(id,w){if(mode!=='db')return;recent.set(id,Date.now());write(wRef(id),w?clean(w):null,id)}
+function persistTiers(){if(mode!=='db')return;recent.set('#tiers',Date.now());write(bRef(),{tiers:tiers.map(t=>({id:t.id,name:t.name,color:t.color}))},'#tiers')}
+function apply(changes,tiersNew){
+  for(const c of changes){
+    if(c.after){items.set(c.id,c.after);persist(c.id,c.after)}
+    else{items.delete(c.id);persist(c.id,null)}
+  }
+  if(tiersNew){tiers=tiersNew;persistTiers()}
+  render();
+}
+function commit(changes,tiersNew){
+  hist.push({items:changes.map(c=>({id:c.id,before:items.has(c.id)?{...items.get(c.id)}:null})),tiers:tiersNew?tiers.map(t=>({...t})):null});
+  if(hist.length>60)hist.shift();
+  $('#undo').disabled=false;
+  apply(changes,tiersNew);
+}
+function undo(){
+  const r=hist.pop();if(!r)return;
+  apply(r.items.map(i=>({id:i.id,after:i.before})),r.tiers);
+  $('#undo').disabled=!hist.length;
+}
+function subscribe(){
+  unsubs.push(onSnapshot(collection(fs,'users',uid,'whiskies'),snap=>{
+    const m=new Map();
+    for(const d of snap.docs){const v=d.data()||{};m.set(d.id,{...v,id:d.id})}
+    const now=Date.now();
+    for(const [id,t] of recent){
+      if(id==='#tiers')continue;
+      if(now-t<4000){if(items.has(id))m.set(id,items.get(id));else m.delete(id)}else recent.delete(id);
+    }
+    items=m;if(mode==='loading')mode='db';
+    render();status();
+  },e=>{$('#sv').textContent='불러오기 실패: '+e.message}));
+  unsubs.push(onSnapshot(bRef(),s=>{
+    if(Date.now()-(recent.get('#tiers')||0)<4000)return;
+    const v=s.exists()?s.data():null;
+    if(v&&Array.isArray(v.tiers)&&v.tiers.length)tiers=v.tiers.map(t=>({id:String(t.id),name:String(t.name),color:String(t.color)}));
+    render();
+  },()=>{}));
+}
+async function seed(){
+  if(mode!=='db'||items.size)return;
+  const b=writeBatch(fs);SEED.forEach(w=>b.set(wRef(w.id),clean(w)));
+  $('#sv').textContent='목록 만드는 중…';
+  try{await b.commit();status()}catch(e){$('#sv').textContent='실패: '+e.message}
+}
+
+/* ---------- drag ---------- */
+let ghost=null,ph=null,ox=0,oy=0,lx=0,ly=0,raf=0,orig=null;
+const isCard=e=>e&&e.classList.contains('card')&&!e.classList.contains('src');
+function sib(el,dir){let p=el[dir];while(p&&!isCard(p))p=p[dir];return p}
+function start(x,y){
+  pd.started=true;
+  const r=pd.el.getBoundingClientRect();ox=x-r.left;oy=y-r.top;
+  ghost=pd.el.cloneNode(true);ghost.classList.add('ghost');ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';
+  document.body.appendChild(ghost);
+  ph=document.createElement('div');ph.className='ph';
+  orig={p:sib(pd.el,'previousElementSibling'),n:sib(pd.el,'nextElementSibling'),z:pd.el.parentElement};
+  pd.el.after(ph);pd.el.classList.add('src');
+  document.querySelectorAll('.zone .empty').forEach(e=>e.remove());
+  document.body.classList.add('dragging');
+  move(x,y);
+  const tick=()=>{if(!pd||!pd.started)return;if(ly<70)scrollBy(0,-14);else if(ly>innerHeight-70)scrollBy(0,14);raf=requestAnimationFrame(tick)};
+  raf=requestAnimationFrame(tick);
+}
+function move(x,y){
+  lx=x;ly=y;
+  ghost.style.transform=`translate(${x-ox}px,${y-oy}px) scale(1.04)`;
+  const t=document.elementFromPoint(x,y);
+  const zone=t&&(t.closest('.zone')||(t.closest('.row')&&t.closest('.row').querySelector('.zone'))||(t.closest('.poolwrap')&&$('#pool')));
+  if(!zone)return;
+  let before=null;
+  for(const c of zone.querySelectorAll('.card:not(.src)')){
+    const r=c.getBoundingClientRect();
+    if(y<r.top||(y<=r.bottom&&x<r.left+r.width/2)){before=c;break}
+  }
+  if(before){if(ph.nextElementSibling!==before)zone.insertBefore(ph,before)}
+  else if(zone.lastElementChild!==ph)zone.appendChild(ph);
+}
+function end(drop){
+  cancelAnimationFrame(raf);
+  const id=pd.id,zone=ph&&ph.parentElement;
+  let change=null;
+  if(drop&&zone){
+    const p=sib(ph,'previousElementSibling'),n=sib(ph,'nextElementSibling');
+    const same=zone===orig.z&&p===orig.p&&n===orig.n;
+    if(!same){
+      const w=items.get(id),tier=zone.dataset.t||'';
+      const po=p?items.get(p.dataset.id).order:null,no=n?items.get(n.dataset.id).order:null;
+      let order=po!=null&&no!=null?(po+no)/2:po!=null?po+1000:no!=null?no-1000:0;
+      if(w)change={id,after:{...w,tier,order}};
+      if(po!=null&&no!=null&&Math.abs(no-po)<1e-6){
+        const ids=[...zone.children].filter(e=>e===ph||isCard(e)).map(e=>e===ph?id:e.dataset.id);
+        change=null;
+        commit(ids.map((x,i)=>({id:x,after:{...items.get(x),tier,order:(i+1)*1000}})));
+      }
+    }
+  }
+  ghost&&ghost.remove();ph&&ph.remove();ghost=ph=null;
+  document.body.classList.remove('dragging');
+  pd=null;
+  if(change)commit([change]);else render();
+}
+document.addEventListener('pointerdown',e=>{
+  const c=e.target.closest('.card');
+  if(!c||e.button!==0||c.closest('.ov')||c.classList.contains('ghost'))return;
+  const mouse=e.pointerType!=='touch';
+  pd={id:c.dataset.id,el:c,x:e.clientX,y:e.clientY,ready:mouse,started:false,timer:0};
+  if(!mouse)pd.timer=setTimeout(()=>{if(pd&&!pd.started){pd.ready=true;if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}start(pd.x,pd.y)}},260);
+});
+document.addEventListener('pointermove',e=>{
+  if(!pd)return;
+  if(!pd.started){
+    const d=Math.hypot(e.clientX-pd.x,e.clientY-pd.y);
+    if(!pd.ready){if(d>8){clearTimeout(pd.timer);pd=null}return}
+    if(d<5)return;
+    start(e.clientX,e.clientY);
+  }
+  move(e.clientX,e.clientY);
+});
+document.addEventListener('pointerup',()=>{
+  if(!pd)return;
+  clearTimeout(pd.timer);
+  if(pd.started)end(true);
+  else{const id=pd.id;pd=null;openItem(id)}
+});
+document.addEventListener('pointercancel',()=>{if(!pd)return;clearTimeout(pd.timer);if(pd.started)end(false);else pd=null});
+document.addEventListener('touchmove',e=>{if(pd&&pd.started)e.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.card'))e.preventDefault()});
+
+/* ---------- photos ---------- */
+async function shrink(file){
+  const bmp=await createImageBitmap(file);
+  const s=Math.min(1,900/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*s));c.height=Math.max(1,Math.round(bmp.height*s));
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0,c.width,c.height);
+  const W=c.width,H=c.height,d=x.getImageData(0,0,W,H).data;
+  let x0=W,y0=H,x1=-1,y1=-1;
+  for(let y=0;y<H;y++)for(let i=0;i<W;i++){const p=(y*W+i)*4;if(d[p+3]>24&&(d[p]<232||d[p+1]<232||d[p+2]<232)){if(i<x0)x0=i;if(i>x1)x1=i;if(y<y0)y0=y;if(y>y1)y1=y}}
+  if(x1<0){x0=0;y0=0;x1=W-1;y1=H-1}
+  const pad=Math.round(Math.max(x1-x0,y1-y0)*.03);
+  x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(W-1,x1+pad);y1=Math.min(H-1,y1+pad);
+  const w=x1-x0+1,h=y1-y0+1,k=Math.min(1,520/Math.max(w,h));
+  const o=document.createElement('canvas');o.width=Math.max(1,Math.round(w*k));o.height=Math.max(1,Math.round(h*k));
+  o.getContext('2d').drawImage(c,x0,y0,w,h,0,0,o.width,o.height);
+  return new Promise(r=>o.toBlob(b=>r(b),'image/webp',.88));
+}
+const toURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+const canPhoto=()=>mode==='db';
+async function photoFrom(file){
+  if(!file||!/^image\//.test(file.type))throw new Error('이미지 파일만 올릴 수 있어요');
+  const blob=await shrink(file);
+  return{img:'',imgData:await toURL(blob)};
+}
+document.addEventListener('dragover',e=>{
+  if(!e.dataTransfer||![...e.dataTransfer.types].includes('Files'))return;
+  e.preventDefault();
+  document.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));
+  const t=e.target.closest('.card,.pv');if(t&&canPhoto())t.classList.add('drop');
+});
+document.addEventListener('dragleave',e=>{if(e.target.classList&&e.target.classList.contains('drop'))e.target.classList.remove('drop')});
+document.addEventListener('drop',async e=>{
+  if(!e.dataTransfer)return;
+  if(!e.dataTransfer.files.length){
+    if(e.target.closest('.card,.pv')&&[...e.dataTransfer.types].some(t=>t==='text/uri-list'||t==='text/html')){e.preventDefault();note('이미지를 끌어오는 대신 우클릭 → 이미지 복사 후 ⌘V로 붙여넣어 주세요')}
+    return;
+  }
+  e.preventDefault();
+  document.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));
+  const t=e.target.closest('.card,.pv');if(!t||!canPhoto())return;
+  const f=e.dataTransfer.files[0];
+  if(t.id==='pPv')return fillPhoto(f);
+  if(t.classList.contains('pv'))return dlgPhoto(f);
+  cardPhoto(t.dataset.id,f);
+});
+function note(m){if(!$('#ovP').hidden)$('#pMsg').textContent=m;else if(!$('#ovI').hidden)$('#upn').textContent=m;else $('#sv').textContent=m}
+async function cardPhoto(id,f){
+  const w=items.get(id);if(!w||!canPhoto())return;
+  $('#sv').textContent='사진 올리는 중…';
+  try{const p=await photoFrom(f);const n=items.get(id)||w;commit([{id,after:{...n,...p}}]);status()}
+  catch(err){$('#sv').textContent=err.message||'사진을 올리지 못했어요'}
+}
+let hoverId=null;
+document.addEventListener('pointerover',e=>{const c=e.target.closest&&e.target.closest('.card');hoverId=c&&!c.closest('.ov')?c.dataset.id:null});
+
+/* ---------- item dialog ---------- */
+let cur=null,armed=null;
+$('#iSty').innerHTML=Object.entries(STY).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+function show(id){$(id).hidden=false}
+function hide(){$('#ovI').hidden=true;$('#ovT').hidden=true;$('#ovP').hidden=true;cur=null;pCur=null;disarm()}
+function disarm(){if(armed){armed.el.textContent=armed.text;armed=null}}
+function arm(el,text,go){if(armed&&armed.el===el){disarm();go();return}disarm();armed={el,text:el.textContent};el.textContent=text;setTimeout(()=>{if(armed&&armed.el===el)disarm()},4000)}
+function drawPv(){
+  const w={...(cur.base||{}),id:cur.id,style:$('#iSty').value,img:cur.img,imgData:cur.imgData};
+  const src=srcOf(w);
+  $('#pv').innerHTML=src?`<img src="${esc(src)}" alt="">`:bottle(w);
+  $('#rm').hidden=!src;
+  $('#pb').hidden=!canPhoto();
+  $('#upn').textContent=canPhoto()?'사진을 여기에 끌어다 놓거나 붙여넣기(⌘V)해도 돼요':'로그인하면 사진을 넣을 수 있어요';
+}
+function openItem(id){
+  if(mode!=='db')return;
+  const w=id?items.get(id):null;if(id&&!w)return;
+  cur={id:w?w.id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),base:w,img:w?w.img||'':'',imgData:w?w.imgData||'':''};
+  $('#tI').textContent=w?'위스키 편집':'새 위스키';
+  $('#iName').value=w?w.name:'';$('#iEn').value=w?w.en||'':'';$('#iTag').value=w?w.tag||'':'';$('#iG').href=gimg(w||{name:''});
+  $('#iSty').value=w?styOf(w):'mix';$('#iMemo').value=w?w.memo||'':'';
+  $('#iTier').innerHTML='<option value="">미분류</option>'+tiers.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+  $('#iTier').value=w?tierOf(w):'';
+  $('#del').hidden=!w;disarm();drawPv();show('#ovI');$('#iName').focus();
+}
+async function dlgPhoto(f){
+  if(!cur)return;
+  $('#upn').textContent='사진 올리는 중…';
+  try{Object.assign(cur,await photoFrom(f));drawPv()}
+  catch(err){$('#upn').textContent=err.message||'사진을 올리지 못했어요'}
+}
+$('#iSty').addEventListener('change',()=>cur&&drawPv());
+$('#up').addEventListener('click',()=>$('#file').click());
+$('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)dlgPhoto(f)});
+$('#rm').addEventListener('click',()=>{cur.img='';cur.imgData='';drawPv()});
+document.addEventListener('paste',e=>{
+  if(!$('#ovT').hidden||/INPUT|TEXTAREA/.test(e.target.tagName))return;
+  const its=[...(e.clipboardData&&e.clipboardData.items||[])];
+  const it=its.find(i=>i.type.startsWith('image/'));
+  const target=!$('#ovI').hidden?'dlg':!$('#ovP').hidden?'fill':(hoverId||(document.activeElement&&document.activeElement.classList.contains('card')&&document.activeElement.dataset.id));
+  if(!target)return;
+  if(!it){if(its.length){e.preventDefault();note('이미지가 아니라 링크가 복사됐어요 — 사진을 우클릭 → 이미지 복사로 다시 복사해 주세요')}return}
+  e.preventDefault();
+  const f=it.getAsFile();
+  if(target==='dlg')dlgPhoto(f);else if(target==='fill')fillPhoto(f);else cardPhoto(target,f);
+});
+$('#fI').addEventListener('submit',e=>{
+  e.preventDefault();
+  const name=$('#iName').value.trim();if(!name)return;
+  const tier=$('#iTier').value,b=cur.base;
+  let order=b?b.order:0;
+  if(!b||tierOf(b)!==tier){const l=list(tier);order=l.length?l[l.length-1].order+1000:1000}
+  const after={...(b||{label:'#efe8da',shape:'round'}),id:cur.id,name,en:$('#iEn').value.trim(),tag:$('#iTag').value.trim(),style:$('#iSty').value,memo:$('#iMemo').value.trim(),tier,order,img:cur.img,imgData:cur.imgData};
+  commit([{id:cur.id,after}]);hide();
+});
+$('#del').addEventListener('click',e=>arm(e.currentTarget,'한 번 더 누르면 삭제',()=>{commit([{id:cur.id,after:null}]);hide()}));
+
+/* ---------- photo fill ---------- */
+let pIdx=0,pCur=null,pBusy=false;
+const allSorted=()=>[...tiers.flatMap(t=>list(t.id)),...list('')];
+function pShow(){
+  const L=allSorted(),only=$('#pOnly').checked;
+  if(!L.length){pCur=null;$('#pName').textContent='위스키가 없어요';return}
+  pIdx=Math.max(0,Math.min(pIdx,L.length-1));
+  let i=pIdx;
+  if(only){i=L.findIndex((w,j)=>j>=pIdx&&!srcOf(w));if(i<0)i=L.findIndex(w=>!srcOf(w))}
+  const miss=L.filter(w=>!srcOf(w)).length;
+  if(i<0){pCur=null;$('#pN').textContent='';$('#pName').textContent='모든 병에 사진이 들어갔어요';$('#pEn').textContent='‘사진 없는 병만’을 끄면 다시 바꿀 수 있어요';$('#pPv').innerHTML='';$('#pLink').hidden=true;return}
+  pIdx=i;const w=L[i];pCur=w.id;
+  $('#pN').textContent=`${i+1} / ${L.length} · 사진 없는 병 ${miss}`;
+  $('#pName').textContent=w.name+(w.tag?` (${w.tag})`:'');
+  $('#pEn').textContent=w.en||'';
+  $('#pLink').hidden=false;$('#pLink').href=gimg(w);
+  const src=srcOf(w);
+  $('#pPv').innerHTML=src?`<img src="${esc(src)}" alt="">`:bottle(w);
+}
+function openFill(){
+  if(!canPhoto()){$('#sv').textContent='로그인하면 사진을 넣을 수 있어요';return}
+  hide();pIdx=0;$('#pMsg').textContent='';show('#ovP');pShow();
+}
+async function fillPhoto(f){
+  if(!pCur||pBusy)return;
+  const id=pCur;pBusy=true;$('#pMsg').textContent='사진 올리는 중…';
+  try{
+    const p=await photoFrom(f),w=items.get(id);
+    if(w){commit([{id,after:{...w,...p}}]);$('#pMsg').textContent=`${w.name} 저장됨`}
+    if(!$('#pOnly').checked)pIdx++;
+    pShow();
+  }catch(err){$('#pMsg').textContent=err.message||'사진을 올리지 못했어요'}
+  pBusy=false;
+}
+$('#fill').addEventListener('click',openFill);
+$('#pNext').addEventListener('click',()=>{pIdx++;$('#pMsg').textContent='';pShow()});
+$('#pPrev').addEventListener('click',()=>{
+  const L=allSorted(),only=$('#pOnly').checked;let i=pIdx-1;
+  if(only)while(i>=0&&srcOf(L[i]))i--;
+  pIdx=Math.max(0,i);$('#pMsg').textContent='';
+  if(only&&i<0)return;
+  $('#pOnly').checked=only;pShow();
+});
+$('#pOnly').addEventListener('change',pShow);
+$('#pFile').addEventListener('click',()=>$('#pIn').click());
+$('#pIn').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)fillPhoto(f)});
+
+/* ---------- tier dialog ---------- */
+let curT=null;
+function swatches(){
+  $('#sw').innerHTML=PAL.map(c=>`<button type="button" class="swc" data-c="${c}" style="background:${c}" aria-label="색 ${c}" aria-pressed="${c===curT.color}"></button>`).join('');
+}
+function openTier(id){
+  const t=tiers.find(x=>x.id===id);if(!t)return;
+  curT={id,color:hex(t.color,'#cfcfcf')};
+  $('#tName').value=t.name;swatches();disarm();
+  $('#tDel').hidden=tiers.length<2;
+  show('#ovT');$('#tName').focus();
+}
+$('#sw').addEventListener('click',e=>{const b=e.target.closest('.swc');if(!b)return;curT.color=b.dataset.c;swatches()});
+$('#fT').addEventListener('submit',e=>{
+  e.preventDefault();const name=$('#tName').value.trim();if(!name)return;
+  commit([],tiers.map(t=>t.id===curT.id?{...t,name,color:curT.color}:t));hide();
+});
+function moveTier(d){
+  const i=tiers.findIndex(t=>t.id===curT.id),j=i+d;if(j<0||j>=tiers.length)return;
+  const n=tiers.map(t=>({...t}));[n[i],n[j]]=[n[j],n[i]];commit([],n);
+}
+$('#tUp').addEventListener('click',()=>moveTier(-1));
+$('#tDn').addEventListener('click',()=>moveTier(1));
+function newTier(at){
+  const t={id:'t'+Date.now().toString(36),name:'새 티어',color:'#cfcfcf'};
+  const n=tiers.map(x=>({...x}));n.splice(at,0,t);commit([],n);hide();openTier(t.id);
+}
+$('#tAdd').addEventListener('click',()=>newTier(tiers.findIndex(t=>t.id===curT.id)+1));
+$('#addTier').addEventListener('click',()=>{curT=null;newTier(tiers.length)});
+$('#tDel').addEventListener('click',e=>arm(e.currentTarget,'한 번 더 누르면 삭제 (병은 미분류로)',()=>{
+  const ch=[...items.values()].filter(w=>w.tier===curT.id).map(w=>({id:w.id,after:{...w,tier:''}}));
+  commit(ch,tiers.filter(t=>t.id!==curT.id));hide();
+}));
+
+/* ---------- wiring ---------- */
+document.addEventListener('click',e=>{
+  if(e.target.id==='seedBtn')return seed();
+  if(e.target.closest('[data-close]')||e.target.classList.contains('ov'))return hide();
+  const l=e.target.closest('.lab');if(l)openTier(l.dataset.tid);
+});
+document.addEventListener('keydown',e=>{
+  const open=!$('#ovI').hidden||!$('#ovT').hidden||!$('#ovP').hidden;
+  if(e.key==='Escape'){if(pd&&pd.started)end(false);else if(open)hide();return}
+  if(e.key==='Enter'&&!open&&e.target.classList.contains('card')){e.preventDefault();openItem(e.target.dataset.id);return}
+  if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&!open&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();undo()}
+});
+$('#add').addEventListener('click',()=>openItem(null));
+$('#undo').addEventListener('click',undo);
+$('#reset').addEventListener('click',e=>arm(e.currentTarget,'한 번 더 누르면 초기화',()=>{
+  const ch=[...items.values()].filter(w=>tierOf(w)).map(w=>({id:w.id,after:{...w,tier:''}}));
+  if(ch.length)commit(ch);
+}));
+
+/* ---------- auth + boot ---------- */
+$('#login').addEventListener('click',()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>{$('#sv').textContent='로그인 실패: '+e.message}));
+$('#logout').addEventListener('click',()=>signOut(auth));
+onAuthStateChanged(auth,u=>{
+  unsubs.forEach(f=>f());unsubs=[];hist=[];recent.clear();$('#undo').disabled=true;hide();
+  items=new Map();tiers=DEF_TIERS.map(t=>({...t}));
+  if(u){uid=u.uid;mode='loading';$('#login').hidden=true;$('#logout').hidden=false;$('#logout').textContent='로그아웃';$('#logout').title=u.email||'';subscribe()}
+  else{uid=null;mode='signedout';$('#login').hidden=false;$('#logout').hidden=true}
+  render();status();
+});
+render();
+}
+</script>
+</body>
+</html>
