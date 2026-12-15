@@ -153,7 +153,8 @@ textarea{resize:vertical;line-height:1.5}
           <label>캐스크<select id="iSty"></select></label>
           <label>티어<select id="iTier"></select></label>
         </div>
-        <div class="prow"><p class="sm" id="iPr">가격 정보 없음</p><button type="button" class="btn" id="prB">최저가 확인</button></div>
+        <label>가격 ($)<span class="afr"><input id="iPrice" type="number" inputmode="decimal" min="0" step="0.01" placeholder="직접 입력 또는 최저가 확인"><button type="button" class="btn" id="prB">최저가 확인</button></span></label>
+        <p class="sm" id="iPr" style="text-align:start;margin:-6px 0 12px">가격 정보 없음</p>
         <label>메모<textarea id="iMemo" rows="4" maxlength="600"></textarea></label>
       </div>
     </div>
@@ -304,7 +305,7 @@ function status(){
 /* ---------- storage ---------- */
 const fb=initializeApp(FB_CONFIG),auth=getAuth(fb),fs=getFirestore(fb);
 let uid=null,unsubs=[];
-const clean=w=>({id:w.id,photoOff:!!w.photoOff,name:w.name,en:w.en||'',tag:w.tag||'',style:w.style||'mix',label:w.label||'',shape:w.shape||'round',tier:w.tier||'',order:+w.order||0,imgData:w.imgData||'',imgUrl:/^https:\/\//.test(w.imgUrl||'')?w.imgUrl:'',memo:w.memo||'',price:+w.price>0?Math.round(+w.price*100)/100:0,priceAt:String(w.priceAt||''),zoom:Math.round((+w.zoom||1)*100)/100,ox:Math.round((+w.ox||0)*10)/10,oy:Math.round((+w.oy||0)*10)/10});
+const clean=w=>({id:w.id,photoOff:!!w.photoOff,name:w.name,en:w.en||'',tag:w.tag||'',style:w.style||'mix',label:w.label||'',shape:w.shape||'round',tier:w.tier||'',order:+w.order||0,imgData:w.imgData||'',imgUrl:/^https:\/\//.test(w.imgUrl||'')?w.imgUrl:'',memo:w.memo||'',price:+w.price>0?Math.round(+w.price*100)/100:0,priceAt:String(w.priceAt||''),priceManual:!!w.priceManual,zoom:Math.round((+w.zoom||1)*100)/100,ox:Math.round((+w.ox||0)*10)/10,oy:Math.round((+w.oy||0)*10)/10});
 const wq={};
 const wRef=id=>doc(fs,'users',uid,'whiskies',id);
 const bRef=()=>doc(fs,'users',uid,'config','board');
@@ -529,13 +530,13 @@ $('#iName').addEventListener('input',()=>{const n=$('#pvN');if(n)n.textContent=$
 function openItem(id){
   if(mode!=='db')return;
   const w=id?items.get(id):null;if(id&&!w)return;
-  cur={id:w?w.id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),base:w,img:w?w.img||'':'',imgData:w?w.imgData||'':'',price:w?+w.price||0:0,priceAt:w?w.priceAt||'':'',photoOff:w?!!w.photoOff:false,imgUrl:w?w.imgUrl||'':'',zoom:w?+w.zoom||1:1,ox:w?+w.ox||0:0,oy:w?+w.oy||0:0};
+  cur={id:w?w.id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),base:w,img:w?w.img||'':'',imgData:w?w.imgData||'':'',price:w?+w.price||0:0,priceAt:w?w.priceAt||'':'',priceManual:w?!!w.priceManual:false,photoOff:w?!!w.photoOff:false,imgUrl:w?w.imgUrl||'':'',zoom:w?+w.zoom||1:1,ox:w?+w.ox||0:0,oy:w?+w.oy||0:0};
   $('#tI').textContent=w?'위스키 편집':'새 위스키';
   $('#iName').value=w?w.name:'';$('#iEn').value=w?w.en||'':'';$('#iTag').value=w?w.tag||'':'';$('#iG').href=gimg(w||{name:''});
   $('#iSty').value=w?styOf(w):'mix';$('#iMemo').value=w?w.memo||'':'';
   $('#iTier').innerHTML='<option value="">미분류</option>'+tiers.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
   $('#iTier').value=w?tierOf(w):'';
-  $('#iPr').textContent=prText(w?+w.price||0:0,w?w.priceAt:'');$('#prB').disabled=false;
+  $('#iPr').textContent=prText(w?+w.price||0:0,w?w.priceAt:'',w&&w.priceManual);$('#iPrice').value=w&&+w.price>0?+w.price:'';$('#prB').disabled=false;
   $('#afS').textContent='이름만 쓰고 ‘자동 채우기’를 누르면 영문명·캐스크·메모·공식 사진을 찾아 채워요';$('#afB').disabled=false;
   $('#del').hidden=!w;disarm();drawPv();show('#ovI');$('#iName').focus();
 }
@@ -554,8 +555,8 @@ async function callWorker(path,q){
   return j;
 }
 const lowest=j=>{const ps=(j.offers||[]).map(o=>+o.price).filter(p=>p>0);return ps.length?Math.min(...ps):0};
-function prText(p,at){if(!at)return '가격 정보 없음';const d=new Date(at);return (p>0?'최저가 '+money(p):'가격을 못 찾았어요')+` · ${d.getMonth()+1}/${d.getDate()} 확인`}
-function savePrice(id,p,at){const w=items.get(id);if(w)apply([{id,after:{...w,price:p,priceAt:at}}])}
+function prText(p,at,man){if(!at)return '가격 정보 없음';const d=new Date(at),ds=`${d.getMonth()+1}/${d.getDate()}`;return man?`직접 입력 ${money(p)} · ${ds} · 전체 가격 갱신 때 건너뜀`:(p>0?'최저가 '+money(p):'가격을 못 찾았어요')+` · ${ds} 확인`}
+function savePrice(id,p,at){const w=items.get(id);if(w)apply([{id,after:{...w,price:p,priceAt:at,priceManual:false}}])}
 $('#prB').addEventListener('click',async()=>{
   if(!cur)return;
   const id=cur.id,q=($('#iEn').value||$('#iName').value).trim();
@@ -563,7 +564,7 @@ $('#prB').addEventListener('click',async()=>{
   const b=$('#prB');b.disabled=true;$('#iPr').textContent='네 곳 가격 확인 중… 20~40초';
   try{
     const j=await callWorker('/price',q),p=lowest(j);
-    if(cur&&cur.id===id){cur.price=p;cur.priceAt=j.at;$('#iPr').textContent=prText(p,j.at)}
+    if(cur&&cur.id===id){cur.price=p;cur.priceAt=j.at;cur.priceManual=false;$('#iPrice').value=p>0?p:'';$('#iPr').textContent=prText(p,j.at)}
     savePrice(id,p,j.at);
   }catch(e){if(cur&&cur.id===id)$('#iPr').textContent='가격 확인 실패: '+(e.message==='Failed to fetch'?'Worker에 연결할 수 없어요':e.message)}
   b.disabled=false;
@@ -571,7 +572,7 @@ $('#prB').addEventListener('click',async()=>{
 let prRun=null;
 $('#prAll').addEventListener('click',e=>{
   if(prRun){prRun.stop=true;$('#prAll').textContent='멈추는 중…';return}
-  const day=864e5,list=[...items.values()].filter(w=>prQ(w)&&(!w.priceAt||Date.now()-new Date(w.priceAt)>day));
+  const day=864e5,list=[...items.values()].filter(w=>prQ(w)&&!w.priceManual&&(!w.priceAt||Date.now()-new Date(w.priceAt)>day));
   if(!list.length){$('#sv').textContent='모든 병의 가격이 오늘 확인됐어요';return}
   arm(e.currentTarget,`한 번 더 누르면 ${list.length}병 확인 (API 요금 발생)`,()=>runPrices(list));
 });
@@ -631,7 +632,9 @@ $('#fI').addEventListener('submit',e=>{
   const tier=$('#iTier').value,b=cur.base;
   let order=b?b.order:0;
   if(!b||tierOf(b)!==tier){const l=list(tier);order=l.length?l[l.length-1].order+1000:1000}
-  const after={...(b||{label:'#efe8da',shape:'round'}),id:cur.id,name,en:$('#iEn').value.trim(),tag:$('#iTag').value.trim(),style:$('#iSty').value,memo:$('#iMemo').value.trim(),tier,order,img:cur.img,imgData:cur.imgData,photoOff:cur.photoOff&&!cur.imgData&&!cur.imgUrl,imgUrl:cur.imgUrl,price:cur.price,priceAt:cur.priceAt,zoom:cur.zoom,ox:cur.ox,oy:cur.oy};
+  const pv=Math.round((+$('#iPrice').value||0)*100)/100;
+  if(pv!==(Math.round((+cur.price||0)*100)/100)){cur.price=pv;cur.priceAt=pv>0?new Date().toISOString():'';cur.priceManual=pv>0}
+  const after={...(b||{label:'#efe8da',shape:'round'}),id:cur.id,name,en:$('#iEn').value.trim(),tag:$('#iTag').value.trim(),style:$('#iSty').value,memo:$('#iMemo').value.trim(),tier,order,img:cur.img,imgData:cur.imgData,photoOff:cur.photoOff&&!cur.imgData&&!cur.imgUrl,imgUrl:cur.imgUrl,price:cur.price,priceAt:cur.priceAt,priceManual:cur.priceManual,zoom:cur.zoom,ox:cur.ox,oy:cur.oy};
   commit([{id:cur.id,after}]);hide();
 });
 $('#del').addEventListener('click',e=>arm(e.currentTarget,'한 번 더 누르면 삭제',()=>{commit([{id:cur.id,after:null}]);hide()}));
