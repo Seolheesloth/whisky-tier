@@ -581,7 +581,7 @@ $('#prAll').addEventListener('click',e=>{
 async function runPrices(list){
   prRun={stop:false};let done=0,found=0;const b=$('#prAll'),q=[...list];
   const tick=()=>{b.textContent=`중지 (${done}/${list.length})`};tick();
-  const worker=async()=>{while(q.length&&!prRun.stop){const w=q.shift();try{const j=await callWorker('/price',prQ(w)),p=lowest(j);if(p)found++;savePrice(w.id,p,j.at)}catch(err){$('#sv').textContent='가격 확인 오류: '+err.message;if(/허용|login|연결/.test(err.message))prRun.stop=true}done++;tick()}};
+  const worker=async()=>{while(q.length&&!prRun.stop){const w=q.shift();try{const j=await callWorker('/price',prQ(w)),p=lowest(j);if(p)found++;savePrice(w.id,p,j.at)}catch(err){$('#sv').textContent='가격 확인 오류: '+err.message;if(/허용|login|연결|credit|balance|billing|rate|overloaded/i.test(err.message))prRun.stop=true}done++;tick()}};
   await Promise.all([worker(),worker()]);
   const msg=`가격 확인 ${done}병 · ${found}병 찾음`;$('#sv').textContent=msg;setTimeout(()=>{if(!pend)$('#sv').textContent=msg},1500);
   prRun=null;b.textContent='가격 갱신';
