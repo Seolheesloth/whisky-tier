@@ -25,6 +25,7 @@ button{cursor:pointer}
 .top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between;padding:22px 16px 14px}
 .top h1{margin:0;font:900 clamp(28px,4vw,44px)/1.05 'Noto Sans KR',sans-serif;letter-spacing:-.02em}
 .top p{margin:6px 0 0;color:var(--mut);font-size:15px}
+.ver{display:inline-block;vertical-align:middle;margin-left:12px;padding:4px 9px;border:1px solid #3a3a3a;border-radius:999px;color:var(--mut);font:500 13px/1 'Noto Sans KR',sans-serif;letter-spacing:0}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tools button,.btn{min-height:44px;padding:0 16px;border:1px solid #333;background:#161616;border-radius:8px;white-space:nowrap}
 .tools button:hover,.btn:hover{background:#1f1f1f}
@@ -37,7 +38,7 @@ body.app .top button{app-region:no-drag;-webkit-app-region:no-drag}
 </style>
 <header class="top">
   <div>
-    <h1>내 위스키 티어</h1>
+    <h1>내 위스키 티어<span class="ver" id="ver" title="GitHub 최근 커밋 메시지">버전 확인 중…</span></h1>
     <p id="stat">불러오는 중…</p>
   </div>
   <div class="tools">
@@ -688,6 +689,23 @@ $('#reset').addEventListener('click',e=>arm(e.currentTarget,'한 번 더 누르�
   const ch=[...items.values()].filter(w=>tierOf(w)).map(w=>({id:w.id,after:{...w,tier:''}}));
   if(ch.length)commit(ch);
 }));
+
+/* ---------- version stamp: latest GitHub commit message ---------- */
+(async()=>{
+  const el=$('#ver'),KEY='whisky-ver';
+  const show=v=>{const d=new Date(v.date),p=n=>String(n).padStart(2,'0');el.textContent=`${v.msg} · ${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;el.title=`GitHub 커밋: ${v.full}\n${d.toLocaleString()}`};
+  let c=null;try{c=JSON.parse(sessionStorage.getItem(KEY)||'null')}catch(_){}
+  if(c&&Date.now()-c.at<5*60e3)return show(c);
+  try{
+    const r=await fetch('https://api.github.com/repos/Seolheesloth/whisky-tier/commits?path=index.html&per_page=1',{headers:{accept:'application/vnd.github+json'}});
+    if(!r.ok)throw 0;
+    const j=(await r.json())[0];
+    const full=String(j.commit.message||'').trim(),msg=full.split('\n')[0].slice(0,40)||j.sha.slice(0,7);
+    const v={msg,full,date:j.commit.committer.date,at:Date.now()};
+    try{sessionStorage.setItem(KEY,JSON.stringify(v))}catch(_){}
+    show(v);
+  }catch(_){if(c)show(c);else el.textContent='버전 정보 없음'}
+})();
 
 /* ---------- auth + boot ---------- */
 $('#login').addEventListener('click',()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>{$('#sv').textContent='로그인 실패: '+e.message}));
