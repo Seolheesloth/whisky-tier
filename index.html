@@ -44,7 +44,6 @@ body.app .top button{app-region:no-drag;-webkit-app-region:no-drag}
   <div class="tools">
     <button type="button" id="add" class="pri">+ 위스키 추가</button>
     <button type="button" id="fill">사진 채우기</button>
-    <button type="button" id="prAll">가격 갱신</button>
     <button type="button" id="undo" disabled>되돌리기</button>
     <button type="button" id="reset">전부 미분류로</button>
     <button type="button" id="login" class="pri" hidden>Google로 로그인</button>
@@ -70,6 +69,11 @@ main{padding:0 16px 48px}
 .nmw{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:4px}
 .pr{background:#111;color:#fff;font:700 12px/1 'Noto Sans KR',sans-serif;padding:4px 7px;border-radius:4px;-webkit-text-stroke:0}
 @media (max-width:600px){.pr{font-size:10px;padding:3px 5px}}
+.hpl{display:grid;gap:6px;max-height:220px;overflow:auto;margin-bottom:12px}
+.hpl button{display:flex;justify-content:space-between;gap:10px;text-align:start;min-height:44px;padding:8px 10px;border:1px solid #333;border-radius:8px;background:#0e0e0e;font-size:14px}
+.hpl button:hover{border-color:var(--acc)}
+.hpl b{white-space:nowrap}
+.hpl .so{opacity:.5}
 .prow{display:flex;align-items:center;gap:10px;margin-bottom:12px}.prow .sm{margin:0;text-align:start;flex:1}
 .tag{position:absolute;top:4px;right:4px;z-index:2;background:#111;color:#fff;font:700 11px/1 'Noto Sans KR',sans-serif;padding:4px 5px;border-radius:4px}
 .card.src{display:none}
@@ -153,8 +157,9 @@ textarea{resize:vertical;line-height:1.5}
           <label>캐스크<select id="iSty"></select></label>
           <label>티어<select id="iTier"></select></label>
         </div>
-        <label>가격 ($)<span class="afr"><input id="iPrice" type="number" inputmode="decimal" min="0" step="0.01" placeholder="직접 입력 또는 최저가 확인"><button type="button" class="btn" id="prB">최저가 확인</button></span></label>
-        <p class="sm" id="iPr" style="text-align:start;margin:-6px 0 12px">가격 정보 없음</p>
+        <label>가격 ($)<span class="afr"><input id="iPrice" type="number" inputmode="decimal" min="0" step="0.01" placeholder="예: 89.99"><button type="button" class="btn" id="prB">Hi-Proof에서 찾기</button></span></label>
+        <p class="sm" id="iPr" style="text-align:start;margin:-6px 0 8px">가격 정보 없음</p>
+        <div class="hpl" id="hpL" hidden></div>
         <label>메모<textarea id="iMemo" rows="4" maxlength="600"></textarea></label>
       </div>
     </div>
@@ -289,7 +294,7 @@ function render(){
   $('#board').innerHTML=tiers.map(t=>`<div class="row"><button type="button" class="lab" data-tid="${esc(t.id)}" style="background:${hex(t.color,'#cfcfcf')}" aria-label="${esc(t.name)} 티어 편집">${esc(t.name)}</button><div class="zone" data-t="${esc(t.id)}">${list(t.id).map(card).join('')}</div></div>`).join('');
   const p=list('');
   $('#pool').innerHTML=p.map(card).join('')||(mode==='signedout'?'<p class="empty">Google로 로그인하면 내 위스키 목록이 나와요.</p>':mode==='loading'?'<p class="empty">불러오는 중…</p>':items.size?'<p class="empty">모든 병이 자리를 찾았어요.</p>':'<p class="empty">아직 위스키가 없어요. <button type="button" class="btn pri" id="seedBtn">내 위스키 47병 불러오기</button> 또는 ‘+ 위스키 추가’로 시작하세요.</p>');
-  for(const b of ['add','fill','reset','prAll'])$('#'+b).disabled=mode!=='db';
+  for(const b of ['add','fill','reset'])$('#'+b).disabled=mode!=='db';
   $('#pc').textContent=p.length?p.length+'병':'';
   $('#stat').textContent=mode==='signedout'?'로그인이 필요해요':mode==='loading'?'불러오는 중…':`${items.size}병 · 티어에 놓인 병 ${items.size-p.length} · 미분류 ${p.length}`;
   const miss=[...items.values()].filter(w=>!srcOf(w)).length;
@@ -536,7 +541,7 @@ function openItem(id){
   $('#iSty').value=w?styOf(w):'mix';$('#iMemo').value=w?w.memo||'':'';
   $('#iTier').innerHTML='<option value="">미분류</option>'+tiers.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
   $('#iTier').value=w?tierOf(w):'';
-  $('#iPr').textContent=prText(w?+w.price||0:0,w?w.priceAt:'',w&&w.priceManual);$('#iPrice').value=w&&+w.price>0?+w.price:'';$('#prB').disabled=false;
+  $('#hpL').hidden=true;$('#iPr').textContent=prText(w?+w.price||0:0,w?w.priceAt:'');$('#iPrice').value=w&&+w.price>0?+w.price:'';$('#prB').disabled=false;
   $('#afS').textContent='이름만 쓰고 ‘자동 채우기’를 누르면 영문명·캐스크·메모·공식 사진을 찾아 채워요';$('#afB').disabled=false;
   $('#del').hidden=!w;disarm();drawPv();show('#ovI');$('#iName').focus();
 }
@@ -554,38 +559,32 @@ async function callWorker(path,q){
   if(!r.ok)throw new Error(j.error||('서버 오류 '+r.status));
   return j;
 }
-const lowest=j=>{const ps=(j.offers||[]).map(o=>+o.price).filter(p=>p>0);return ps.length?Math.min(...ps):0};
-function prText(p,at,man){if(!at)return '가격 정보 없음';const d=new Date(at),ds=`${d.getMonth()+1}/${d.getDate()}`;return man?`직접 입력 ${money(p)} · ${ds} · 전체 가격 갱신 때 건너뜀`:(p>0?'최저가 '+money(p):'가격을 못 찾았어요')+` · ${ds} 확인`}
-function savePrice(id,p,at){const w=items.get(id);if(w)apply([{id,after:{...w,price:p,priceAt:at,priceManual:false}}])}
+function prText(p,at){if(!(p>0))return '가격 정보 없음';if(!at)return money(p);const d=new Date(at);return `${money(p)} · ${d.getMonth()+1}/${d.getDate()} 입력`}
 $('#prB').addEventListener('click',async()=>{
   if(!cur)return;
-  const id=cur.id,q=($('#iEn').value||$('#iName').value).trim();
+  const id=cur.id,q=($('#iEn').value||$('#iName').value).trim(),L=$('#hpL');
   if(!q){$('#iPr').textContent='이름을 먼저 써 주세요';return}
-  const b=$('#prB');b.disabled=true;$('#iPr').textContent='네 곳 가격 확인 중… 20~40초';
+  const b=$('#prB');b.disabled=true;$('#iPr').textContent='Hi-Proof 목록 불러오는 중…';L.hidden=true;
   try{
-    const j=await callWorker('/price',q),p=lowest(j);
-    if(cur&&cur.id===id){cur.price=p;cur.priceAt=j.at;cur.priceManual=false;$('#iPrice').value=p>0?p:'';$('#iPr').textContent=prText(p,j.at)}
-    savePrice(id,p,j.at);
-  }catch(e){if(cur&&cur.id===id)$('#iPr').textContent='가격 확인 실패: '+(e.message==='Failed to fetch'?'Worker에 연결할 수 없어요':e.message)}
-  b.disabled=false;
+    const j=await callWorker('/hiproof',q),list=j.items||[];
+    if(!cur||cur.id!==id)return;
+    if(!list.length){$('#iPr').textContent='Hi-Proof에서 찾지 못했어요 — 가격은 직접 입력해 주세요'}
+    else{
+      $('#iPr').textContent='맞는 제품을 누르면 가격이 들어가요 (Hi-Proof 실시간 가격)';
+      L.innerHTML='';
+      for(const p of list){
+        const btn=document.createElement('button');btn.type='button';if(p.available===false)btn.className='so';
+        const t=document.createElement('span');t.textContent=p.title+(p.available===false?' (품절)':'');
+        const pr=document.createElement('b');pr.textContent=money(+p.price);
+        btn.append(t,pr);
+        btn.onclick=()=>{$('#iPrice').value=+p.price;$('#iPr').textContent=`${money(+p.price)} 선택됨 — 저장을 눌러 주세요`;L.hidden=true};
+        L.append(btn);
+      }
+      L.hidden=false;
+    }
+  }catch(e){if(cur&&cur.id===id)$('#iPr').textContent='불러오기 실패: '+(e.message==='Failed to fetch'?'Worker에 연결할 수 없어요':e.message)}
+  if(cur&&cur.id===id)b.disabled=false;
 });
-let prRun=null;
-$('#prAll').addEventListener('click',e=>{
-  if(prRun){prRun.stop=true;$('#prAll').textContent='멈추는 중…';return}
-  const day=864e5,all=[...items.values()].filter(w=>prQ(w)&&!w.priceManual);
-  let list=all.filter(w=>!w.priceAt||Date.now()-new Date(w.priceAt)>day),again=false;
-  if(!list.length){list=all;again=true}
-  if(!list.length){$('#sv').textContent='확인할 병이 없어요';return}
-  arm(e.currentTarget,again?`오늘 확인한 ${list.length}병을 다시 확인 (API 요금 발생) — 한 번 더 누르세요`:`한 번 더 누르면 ${list.length}병 확인 (API 요금 발생)`,()=>runPrices(list));
-});
-async function runPrices(list){
-  prRun={stop:false};let done=0,found=0;const b=$('#prAll'),q=[...list];
-  const tick=()=>{b.textContent=`중지 (${done}/${list.length})`};tick();
-  const worker=async()=>{while(q.length&&!prRun.stop){const w=q.shift();try{const j=await callWorker('/price',prQ(w)),p=lowest(j);if(p)found++;savePrice(w.id,p,j.at)}catch(err){$('#sv').textContent='가격 확인 오류: '+err.message;if(/허용|login|연결|credit|balance|billing|rate|overloaded/i.test(err.message))prRun.stop=true}done++;tick()}};
-  await Promise.all([worker(),worker()]);
-  const msg=`가격 확인 ${done}병 · ${found}병 찾음`;$('#sv').textContent=msg;setTimeout(()=>{if(!pend)$('#sv').textContent=msg},1500);
-  prRun=null;b.textContent='가격 갱신';
-}
 async function autoFill(){
   if(!cur)return;
   const q=$('#iName').value.trim();
@@ -635,7 +634,7 @@ $('#fI').addEventListener('submit',e=>{
   let order=b?b.order:0;
   if(!b||tierOf(b)!==tier){const l=list(tier);order=l.length?l[l.length-1].order+1000:1000}
   const pv=Math.round((+$('#iPrice').value||0)*100)/100;
-  if(pv!==(Math.round((+cur.price||0)*100)/100)){cur.price=pv;cur.priceAt=pv>0?new Date().toISOString():'';cur.priceManual=pv>0}
+  if(pv!==(Math.round((+cur.price||0)*100)/100)){cur.price=pv;cur.priceAt=pv>0?new Date().toISOString():'';cur.priceManual=false}
   const after={...(b||{label:'#efe8da',shape:'round'}),id:cur.id,name,en:$('#iEn').value.trim(),tag:$('#iTag').value.trim(),style:$('#iSty').value,memo:$('#iMemo').value.trim(),tier,order,img:cur.img,imgData:cur.imgData,photoOff:cur.photoOff&&!cur.imgData&&!cur.imgUrl,imgUrl:cur.imgUrl,price:cur.price,priceAt:cur.priceAt,priceManual:cur.priceManual,zoom:cur.zoom,ox:cur.ox,oy:cur.oy};
   commit([{id:cur.id,after}]);hide();
 });
