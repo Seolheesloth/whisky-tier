@@ -111,6 +111,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 label{display:grid;gap:6px;font-size:14px;color:#bdbdbd;margin-bottom:12px}
 input,select,textarea{width:100%;font-size:16px;background:#0c0c0c;border:1px solid #343434;border-radius:8px;min-height:44px;padding:9px 11px}
 textarea{resize:vertical;line-height:1.5}
+.afr{display:flex;gap:8px}.afr input{flex:1}.afr .btn{flex:none}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .df{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .df span{flex:1}
@@ -136,7 +137,8 @@ textarea{resize:vertical;line-height:1.5}
         <p class="sm"><a id="iG" target="_blank" rel="noopener">구글 이미지에서 찾기 ↗</a></p>
       </div>
       <div>
-        <label>이름<input id="iName" required maxlength="40"></label>
+        <label>이름<span class="afr"><input id="iName" required maxlength="40" placeholder="예: 글렌드로낙 18"><button type="button" class="btn pri" id="afB">자동 채우기</button></span></label>
+        <p class="sm" id="afS" aria-live="polite" style="text-align:start;margin:-6px 0 12px">이름만 쓰고 ‘자동 채우기’를 누르면 영문명·캐스크·메모·공식 사진을 찾아 채워요</p>
         <div class="two">
           <label>영문명<input id="iEn" maxlength="80"></label>
           <label>배지 (예: 샘플러)<input id="iTag" maxlength="10"></label>
@@ -220,6 +222,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:#111}
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {getFirestore,doc,collection,setDoc,deleteDoc,onSnapshot,writeBatch} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const WORKER_URL='https://whisky-lookup.peterconcept.workers.dev';
 const FB_CONFIG={
   apiKey:"AIzaSyDB-LYbL_-tDqcXwQhAhKVy-hZ7YwZMvms",
   authDomain:"whiskey-rank.firebaseapp.com",
@@ -256,7 +259,7 @@ function bottle(w){
 const PHOTO={"b01":"https://brand-assets.edrington.com/transform/54836ed5-5aac-4352-a331-86456216d0a9/MAC-2025-SO12-BottleFront-Transparent-1x1-RGB-150dpi-initial?quality=100&io=transform%3Afit%2Cwidth%3A599%2Cheight%3A599","b03":"https://brand-assets.edrington.com/transform/dc50053d-731e-45d9-a0f5-86a9d5400bcd/MAC-2025-DC12-BottleFront-Transparent-1x1-RGB-150dpi-initial?quality=100&io=transform%3Afit%2Cwidth%3A599%2Cheight%3A599","b04":"https://brand-assets.edrington.com/transform/52f05092-8377-4f71-97a4-a593d0a72cc6/MAC-2026-Sherry-Oak-18YO-BottlePack-Front-Transparent-700ml-1x1-RGB-150dpi-initial?quality=100&io=transform%3Afit%2Cwidth%3A599%2Cheight%3A799","b11":"https://theglenallachie.com/wp-content/uploads/2018/04/GlenAllachie-15-main-photo-1.png","b12":"https://theglenallachie.com/wp-content/uploads/2018/04/GlenAllachie-18-main-photo.png","b18":"https://www.glenmorangie.com/cdn/shop/files/Glenmorangie_Quinta_Ruban_bottle.png?v=1712754078&width=800","b19":"https://www.glenmorangie.com/cdn/shop/products/Glenmorangie-Lasanta-70cl-packshot-bottleandcarton-2022-RGB_medium.width-1280x-prop.png?v=1658995651&width=800","b05":"https://www.glendronachdistillery.com/wp-content/uploads/2024/07/GD_12YO-1-1.png","b06":"https://www.glendronachdistillery.com/wp-content/uploads/2024/07/GD_15YO-2-1.png","b07":"https://www.glendronachdistillery.com/wp-content/uploads/2024/07/GD_15YO-2-1.png","b08":"https://www.glendronachdistillery.com/wp-content/uploads/2024/07/GD_18YO-2-2.png","b09":"https://www.glendronachdistillery.com/wp-content/uploads/2024/12/Untitled-4.png","b40":"https://images.ctfassets.net/waruwpig3jxu/40mAmIwhfqUmm72FQCCyob/3724a811cf2735f06e46bd508884c6d7/black-750ml_producthero_halffront_desktop.webp?w=700","b41":"https://images.ctfassets.net/waruwpig3jxu/73pQGVyiufaj0Ya8GTV9mQ/e049551841952367729cdbed3a6ac445/producthero_fullfront_desktop.webp?w=700","b42":"https://images.ctfassets.net/waruwpig3jxu/41Pn5CAp9j5LGIG5lkskFg/333549fe2d70d26979740c56a95b1b60/Gold_750ml_producthero_fullfront_desktop.avif?fm=webp&w=700","b43":"https://images.ctfassets.net/waruwpig3jxu/1mDb1GoHH0RwOoLZeeRyRu/8f84ddb44319f604030c08f02cb1b231/Blue_Label_Front_transparent_bottle.avif?fm=webp&w=700","b13":"https://access-sdk-apos.s3.amazonaws.com/attachments/rzxvo4efwccvsq5oo08e9x1d-glenfiddich-12-year-old.full.png","b14":"https://access-sdk-apos.s3.amazonaws.com/attachments/exmq4pu8cx224i6jd7im6u0s-glenfiddich-15-year-old.full.png","b15":"https://access-sdk-apos.s3.amazonaws.com/attachments/daot4x35bz3oggd75m9bsrw7-glenfiddich-18-year-old.full.png","b16":"https://ik.imagekit.io/cvygf2xse/theglenlivet-v2/wp-content/uploads/2026/04/12YO-Product-Page_beautyshot_1x1.png?tr=q-80,w-800","b17":"https://www.glenmorangie.com/cdn/shop/files/Glenmorangie_OG12_packshot.png?v=1720433394&width=800","b20":"https://www.glenmorangie.com/cdn/shop/files/Glenmorangie_The_Nectar_bottle.png?v=1699030156&width=800","b24":"https://access-sdk-apos.s3.amazonaws.com/attachments/eq5urmy7tqullsn2r72salq6-tbv-frenchoak-16yo.full.jpg","b25":"https://www.thedalmore.com/media/42xntsqa/thedalmore_newbrandworld_d15_bottle_image.png?width=640&height=800&v=1db18a328330610","b47":"https://www.woodfordreserve.com/wp-content/uploads/2019/12/1.png","b34":"https://static.benriachdistillery.com/wp-content/uploads/v2/2020/08/25111337/the_twelv.png","b35":"https://www.benriachdistillery.com/wp-content/uploads/2022/12/Benriach_16YR_70cl_SE_Bottle_Tube-in-front-Updated-TransparentBG-e1670253766266.png","b37":"https://www.highlandparkwhisky.com/sites/default/files/styles/canvas_parametrized_width--3840/public/2026-10/Dig_Commercial_ecomm_flat_small-HP-2017-12YO-Bottle-Shot-700ml-5000px-300dpi.jpg.avif?itok=pLSK_ONG","b38":"https://www.highlandparkwhisky.com/sites/default/files/styles/canvas_parametrized_width--3840/public/2026-11/HP-2023-18YO-Bottle-Front%5B1%5D.png.avif?itok=WEO4Frx3","b39":"https://www.highlandparkwhisky.com/sites/default/files/styles/canvas_parametrized_width--3840/public/2026-11/1-HP-2022-CASK-STRENGTH-BOTTLE-FRONT-700ml.png.avif?itok=2nbviNs-","b29":"https://bunnahabhain.com/cdn/shop/files/Bunnahabhain_12_Year_Old_Bottle_Render.png?v=1792060249&width=630","b36":"https://images.ctfassets.net/glsfy1cpffmh/PntURbW3rEh02DkkYkYQc/6d2b2405c17f0c7cf7c3312c98a70769/lagavulin-16yo-75cl-usa-gs1-front-grip-digital-render.png?fm=webp&q=80&w=700","b44":"https://www.redbreastwhiskey.com/wp-content/uploads/2024/05/Redbreast_PX_Edition_web.png","b33":"https://www.glenglassaugh.com/wp-content/uploads/2026/07/gg-us-15.png","b30":"https://ik.imagekit.io/cvygf2xse/aberlour/wp-content/uploads/2024/12/Aberlour-Abunadh-Collection-1-scaled-aspect-ratio-4-4.jpg?tr=q-80,w-800"};
 const failed=new Set();
 const tf=w=>{const z=+w.zoom||1,x=+w.ox||0,y=+w.oy||0;return z===1&&!x&&!y?'':` style="transform:translate(${x}%,${y}%) scale(${z})"`};
-const srcOf=w=>{if(w.imgData)return w.imgData;const u=!w.photoOff&&PHOTO[w.id];return u&&!failed.has(u)?u:''};
+const srcOf=w=>{if(w.imgData)return w.imgData;const u=!w.photoOff&&(w.imgUrl||PHOTO[w.id]);return u&&!failed.has(u)?u:''};
 let fRaf=0;
 document.addEventListener('error',e=>{
   const t=e.target;if(!t||t.tagName!=='IMG')return;
@@ -292,7 +295,7 @@ function status(){
 /* ---------- storage ---------- */
 const fb=initializeApp(FB_CONFIG),auth=getAuth(fb),fs=getFirestore(fb);
 let uid=null,unsubs=[];
-const clean=w=>({id:w.id,photoOff:!!w.photoOff,name:w.name,en:w.en||'',tag:w.tag||'',style:w.style||'mix',label:w.label||'',shape:w.shape||'round',tier:w.tier||'',order:+w.order||0,imgData:w.imgData||'',memo:w.memo||'',zoom:Math.round((+w.zoom||1)*100)/100,ox:Math.round((+w.ox||0)*10)/10,oy:Math.round((+w.oy||0)*10)/10});
+const clean=w=>({id:w.id,photoOff:!!w.photoOff,name:w.name,en:w.en||'',tag:w.tag||'',style:w.style||'mix',label:w.label||'',shape:w.shape||'round',tier:w.tier||'',order:+w.order||0,imgData:w.imgData||'',imgUrl:/^https:\/\//.test(w.imgUrl||'')?w.imgUrl:'',memo:w.memo||'',zoom:Math.round((+w.zoom||1)*100)/100,ox:Math.round((+w.ox||0)*10)/10,oy:Math.round((+w.oy||0)*10)/10});
 const wq={};
 const wRef=id=>doc(fs,'users',uid,'whiskies',id);
 const bRef=()=>doc(fs,'users',uid,'config','board');
@@ -493,7 +496,7 @@ function hide(){$('#ovI').hidden=true;$('#ovT').hidden=true;$('#ovP').hidden=tru
 function disarm(){if(armed){armed.el.textContent=armed.text;armed=null}}
 function arm(el,text,go){if(armed&&armed.el===el){disarm();go();return}disarm();armed={el,text:el.textContent};el.textContent=text;setTimeout(()=>{if(armed&&armed.el===el)disarm()},4000)}
 function drawPv(){
-  const w={...(cur.base||{}),id:cur.id,style:$('#iSty').value,img:cur.img,imgData:cur.imgData,photoOff:cur.photoOff,zoom:cur.zoom,ox:cur.ox,oy:cur.oy};
+  const w={...(cur.base||{}),id:cur.id,style:$('#iSty').value,img:cur.img,imgData:cur.imgData,imgUrl:cur.imgUrl,photoOff:cur.photoOff,zoom:cur.zoom,ox:cur.ox,oy:cur.oy};
   const src=srcOf(w);
   $('#pv').innerHTML=(src?`<img src="${esc(src)}" alt="" referrerpolicy="no-referrer"${tf(w)}>`:bottle(w))+`<span class="nm" id="pvN"></span>`;
   $('#pvN').textContent=$('#iName').value;
@@ -517,12 +520,13 @@ $('#iName').addEventListener('input',()=>{const n=$('#pvN');if(n)n.textContent=$
 function openItem(id){
   if(mode!=='db')return;
   const w=id?items.get(id):null;if(id&&!w)return;
-  cur={id:w?w.id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),base:w,img:w?w.img||'':'',imgData:w?w.imgData||'':'',photoOff:w?!!w.photoOff:false,zoom:w?+w.zoom||1:1,ox:w?+w.ox||0:0,oy:w?+w.oy||0:0};
+  cur={id:w?w.id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),base:w,img:w?w.img||'':'',imgData:w?w.imgData||'':'',photoOff:w?!!w.photoOff:false,imgUrl:w?w.imgUrl||'':'',zoom:w?+w.zoom||1:1,ox:w?+w.ox||0:0,oy:w?+w.oy||0:0};
   $('#tI').textContent=w?'위스키 편집':'새 위스키';
   $('#iName').value=w?w.name:'';$('#iEn').value=w?w.en||'':'';$('#iTag').value=w?w.tag||'':'';$('#iG').href=gimg(w||{name:''});
   $('#iSty').value=w?styOf(w):'mix';$('#iMemo').value=w?w.memo||'':'';
   $('#iTier').innerHTML='<option value="">미분류</option>'+tiers.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
   $('#iTier').value=w?tierOf(w):'';
+  $('#afS').textContent='이름만 쓰고 ‘자동 채우기’를 누르면 영문명·캐스크·메모·공식 사진을 찾아 채워요';$('#afB').disabled=false;
   $('#del').hidden=!w;disarm();drawPv();show('#ovI');$('#iName').focus();
 }
 async function dlgPhoto(f){
@@ -532,9 +536,36 @@ async function dlgPhoto(f){
   catch(err){$('#upn').textContent=err.message||'사진을 올리지 못했어요'}
 }
 $('#iSty').addEventListener('change',()=>cur&&drawPv());
+async function autoFill(){
+  if(!cur)return;
+  const q=$('#iName').value.trim();
+  if(!q){$('#afS').textContent='먼저 이름을 써 주세요 (예: 글렌드로낙 18)';$('#iName').focus();return}
+  const id=cur.id,b=$('#afB');
+  b.disabled=true;$('#afS').textContent='찾는 중… 10~30초 걸려요';
+  try{
+    const tok=await auth.currentUser.getIdToken();
+    const r=await fetch(WORKER_URL+'/lookup',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({q})});
+    let j={};try{j=await r.json()}catch(_){}
+    if(!r.ok)throw new Error(j.error||('서버 오류 '+r.status));
+    if(!cur||cur.id!==id)return;
+    if(j.name)$('#iName').value=j.name;
+    if(j.en)$('#iEn').value=j.en;
+    if(STY[j.style])$('#iSty').value=j.style;
+    $('#iTag').value=j.tag||$('#iTag').value;
+    if(j.memo&&!$('#iMemo').value.trim())$('#iMemo').value=j.memo;
+    if(j.image&&!cur.imgData){cur.imgUrl=j.image;cur.photoOff=false;cur.zoom=1;cur.ox=0;cur.oy=0}
+    drawPv();
+    $('#afS').textContent=j.image?'채웠어요. 내용과 사진을 확인하고 저장하세요':'채웠어요. 공식 사진은 못 찾았어요 — 사진은 붙여넣어 주세요';
+  }catch(e){
+    if(cur&&cur.id===id)$('#afS').textContent='자동 채우기 실패: '+(e.message==='Failed to fetch'?'Worker에 연결할 수 없어요 (주소·배포 확인)':e.message);
+  }
+  if(cur&&cur.id===id)b.disabled=false;
+}
+$('#afB').addEventListener('click',autoFill);
+$('#iName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&!$('#iEn').value.trim()){e.preventDefault();autoFill()}});
 $('#up').addEventListener('click',()=>$('#file').click());
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)dlgPhoto(f)});
-$('#rm').addEventListener('click',()=>{cur.img='';cur.imgData='';cur.photoOff=true;cur.zoom=1;cur.ox=0;cur.oy=0;drawPv()});
+$('#rm').addEventListener('click',()=>{cur.img='';cur.imgData='';cur.imgUrl='';cur.photoOff=true;cur.zoom=1;cur.ox=0;cur.oy=0;drawPv()});
 document.addEventListener('paste',e=>{
   if(!$('#ovT').hidden)return;
   const its=[...(e.clipboardData&&e.clipboardData.items||[])];
@@ -553,7 +584,7 @@ $('#fI').addEventListener('submit',e=>{
   const tier=$('#iTier').value,b=cur.base;
   let order=b?b.order:0;
   if(!b||tierOf(b)!==tier){const l=list(tier);order=l.length?l[l.length-1].order+1000:1000}
-  const after={...(b||{label:'#efe8da',shape:'round'}),id:cur.id,name,en:$('#iEn').value.trim(),tag:$('#iTag').value.trim(),style:$('#iSty').value,memo:$('#iMemo').value.trim(),tier,order,img:cur.img,imgData:cur.imgData,photoOff:cur.photoOff&&!cur.imgData,zoom:cur.zoom,ox:cur.ox,oy:cur.oy};
+  const after={...(b||{label:'#efe8da',shape:'round'}),id:cur.id,name,en:$('#iEn').value.trim(),tag:$('#iTag').value.trim(),style:$('#iSty').value,memo:$('#iMemo').value.trim(),tier,order,img:cur.img,imgData:cur.imgData,photoOff:cur.photoOff&&!cur.imgData&&!cur.imgUrl,imgUrl:cur.imgUrl,zoom:cur.zoom,ox:cur.ox,oy:cur.oy};
   commit([{id:cur.id,after}]);hide();
 });
 $('#del').addEventListener('click',e=>arm(e.currentTarget,'한 번 더 누르면 삭제',()=>{commit([{id:cur.id,after:null}]);hide()}));
