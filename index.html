@@ -58,10 +58,10 @@ main{padding:0 16px 48px}
 .lab:hover{filter:brightness(1.06)}
 .zone{display:flex;flex-wrap:wrap;align-content:flex-start;background:#101010;min-height:var(--cs)}
 .card{position:relative;flex:none;width:var(--cs);height:var(--cs);background:#fff;display:grid;place-items:center;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden;outline-offset:-3px}
-.card:nth-child(even){background:#f4f4f4}
 .pic{position:absolute;inset:0;display:grid;place-items:center;padding:6px}
 .pic svg{height:100%;width:auto;display:block}
-.pic img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.pic{overflow:hidden}
+.pic img,.pv img{position:absolute;left:4%;top:4%;width:92%;height:92%;object-fit:contain;display:block;transform-origin:center;pointer-events:none}
 .nm{position:relative;z-index:1;padding:0 5px;text-align:center;color:#111;font:900 var(--nf)/1.18 'Noto Sans KR',sans-serif;-webkit-text-stroke:3.5px #fff;paint-order:stroke fill;text-shadow:0 0 2px #fff;word-break:keep-all;overflow-wrap:anywhere}
 .card.drop{outline:3px solid #7fbfff}
 .card.nophoto .pic{opacity:.45}
@@ -98,9 +98,13 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .x{width:44px;height:44px;border:0;background:transparent;font-size:26px;line-height:1;color:var(--mut)}
 .dg{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px}
 @media (max-width:600px){.dg{grid-template-columns:minmax(0,1fr)}}
-.pv{width:200px;height:200px;margin:0 auto;background:#fff;border-radius:8px;display:grid;place-items:center;padding:10px;position:relative}
+.pv{width:200px;height:200px;margin:0 auto;background:#fff;border-radius:8px;display:grid;place-items:center;padding:10px;position:relative;overflow:hidden;touch-action:none}
+.pv.adj{cursor:grab}.pv.adj:active{cursor:grabbing}
+.pv .nm{font-size:26px;-webkit-text-stroke:5px #fff}
+.fit{display:flex;align-items:center;gap:10px;margin-top:10px}
+.fit input{flex:1;min-height:32px;padding:0;accent-color:var(--acc)}
+.fit button{min-height:36px;padding:0 10px}
 .pv svg{height:100%;width:auto}
-.pv img{max-width:100%;max-height:100%;object-fit:contain}
 .pv.drop{outline:3px solid #7fbfff}
 .pb{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center}
 .sm{font-size:13px;color:var(--mut);margin:8px 0 0;text-align:center}
@@ -121,6 +125,8 @@ textarea{resize:vertical;line-height:1.5}
     <div class="dg">
       <div>
         <div class="pv" id="pv"></div>
+        <div class="fit" id="fit"><span class="sm" style="margin:0">확대</span><input type="range" id="zm" min="0.4" max="3" step="0.01" aria-label="사진 확대"><button type="button" class="btn" id="fitR">원래대로</button></div>
+        <p class="sm" id="fitN">사진을 끌어서 위치를, 슬라이더나 휠로 크기를 맞추세요</p>
         <div class="pb" id="pb">
           <button type="button" class="btn" id="up">사진 올리기</button>
           <button type="button" class="btn" id="rm">사진 빼기</button>
@@ -249,6 +255,7 @@ function bottle(w){
 }
 const PHOTO={"b01":"https://brand-assets.edrington.com/transform/54836ed5-5aac-4352-a331-86456216d0a9/MAC-2025-SO12-BottleFront-Transparent-1x1-RGB-150dpi-initial?quality=100&io=transform%3Afit%2Cwidth%3A599%2Cheight%3A599","b03":"https://brand-assets.edrington.com/transform/dc50053d-731e-45d9-a0f5-86a9d5400bcd/MAC-2025-DC12-BottleFront-Transparent-1x1-RGB-150dpi-initial?quality=100&io=transform%3Afit%2Cwidth%3A599%2Cheight%3A599","b04":"https://brand-assets.edrington.com/transform/52f05092-8377-4f71-97a4-a593d0a72cc6/MAC-2026-Sherry-Oak-18YO-BottlePack-Front-Transparent-700ml-1x1-RGB-150dpi-initial?quality=100&io=transform%3Afit%2Cwidth%3A599%2Cheight%3A799","b11":"https://theglenallachie.com/wp-content/uploads/2018/04/GlenAllachie-15-main-photo-1.png","b12":"https://theglenallachie.com/wp-content/uploads/2018/04/GlenAllachie-18-main-photo.png","b18":"https://www.glenmorangie.com/cdn/shop/files/Glenmorangie_Quinta_Ruban_bottle.png?v=1712754078&width=800","b19":"https://www.glenmorangie.com/cdn/shop/products/Glenmorangie-Lasanta-70cl-packshot-bottleandcarton-2022-RGB_medium.width-1280x-prop.png?v=1658995651&width=800","b05":"https://www.glendronachdistillery.com/wp-content/uploads/2024/07/GD_12YO-1-1.png","b06":"https://www.glendronachdistillery.com/wp-content/uploads/2024/07/GD_15YO-2-1.png","b07":"https://www.glendronachdistillery.com/wp-content/uploads/2024/07/GD_15YO-2-1.png","b08":"https://www.glendronachdistillery.com/wp-content/uploads/2024/07/GD_18YO-2-2.png","b09":"https://www.glendronachdistillery.com/wp-content/uploads/2024/12/Untitled-4.png","b40":"https://images.ctfassets.net/waruwpig3jxu/40mAmIwhfqUmm72FQCCyob/3724a811cf2735f06e46bd508884c6d7/black-750ml_producthero_halffront_desktop.webp?w=700","b41":"https://images.ctfassets.net/waruwpig3jxu/73pQGVyiufaj0Ya8GTV9mQ/e049551841952367729cdbed3a6ac445/producthero_fullfront_desktop.webp?w=700","b42":"https://images.ctfassets.net/waruwpig3jxu/41Pn5CAp9j5LGIG5lkskFg/333549fe2d70d26979740c56a95b1b60/Gold_750ml_producthero_fullfront_desktop.avif?fm=webp&w=700","b43":"https://images.ctfassets.net/waruwpig3jxu/1mDb1GoHH0RwOoLZeeRyRu/8f84ddb44319f604030c08f02cb1b231/Blue_Label_Front_transparent_bottle.avif?fm=webp&w=700","b13":"https://access-sdk-apos.s3.amazonaws.com/attachments/rzxvo4efwccvsq5oo08e9x1d-glenfiddich-12-year-old.full.png","b14":"https://access-sdk-apos.s3.amazonaws.com/attachments/exmq4pu8cx224i6jd7im6u0s-glenfiddich-15-year-old.full.png","b15":"https://access-sdk-apos.s3.amazonaws.com/attachments/daot4x35bz3oggd75m9bsrw7-glenfiddich-18-year-old.full.png","b16":"https://ik.imagekit.io/cvygf2xse/theglenlivet-v2/wp-content/uploads/2026/04/12YO-Product-Page_beautyshot_1x1.png?tr=q-80,w-800","b17":"https://www.glenmorangie.com/cdn/shop/files/Glenmorangie_OG12_packshot.png?v=1720433394&width=800","b20":"https://www.glenmorangie.com/cdn/shop/files/Glenmorangie_The_Nectar_bottle.png?v=1699030156&width=800","b24":"https://access-sdk-apos.s3.amazonaws.com/attachments/eq5urmy7tqullsn2r72salq6-tbv-frenchoak-16yo.full.jpg","b25":"https://www.thedalmore.com/media/42xntsqa/thedalmore_newbrandworld_d15_bottle_image.png?width=640&height=800&v=1db18a328330610","b47":"https://www.woodfordreserve.com/wp-content/uploads/2019/12/1.png","b34":"https://static.benriachdistillery.com/wp-content/uploads/v2/2020/08/25111337/the_twelv.png","b35":"https://www.benriachdistillery.com/wp-content/uploads/2022/12/Benriach_16YR_70cl_SE_Bottle_Tube-in-front-Updated-TransparentBG-e1670253766266.png","b37":"https://www.highlandparkwhisky.com/sites/default/files/styles/canvas_parametrized_width--3840/public/2026-10/Dig_Commercial_ecomm_flat_small-HP-2017-12YO-Bottle-Shot-700ml-5000px-300dpi.jpg.avif?itok=pLSK_ONG","b38":"https://www.highlandparkwhisky.com/sites/default/files/styles/canvas_parametrized_width--3840/public/2026-11/HP-2023-18YO-Bottle-Front%5B1%5D.png.avif?itok=WEO4Frx3","b39":"https://www.highlandparkwhisky.com/sites/default/files/styles/canvas_parametrized_width--3840/public/2026-11/1-HP-2022-CASK-STRENGTH-BOTTLE-FRONT-700ml.png.avif?itok=2nbviNs-","b29":"https://bunnahabhain.com/cdn/shop/files/Bunnahabhain_12_Year_Old_Bottle_Render.png?v=1792060249&width=630","b36":"https://images.ctfassets.net/glsfy1cpffmh/PntURbW3rEh02DkkYkYQc/6d2b2405c17f0c7cf7c3312c98a70769/lagavulin-16yo-75cl-usa-gs1-front-grip-digital-render.png?fm=webp&q=80&w=700","b44":"https://www.redbreastwhiskey.com/wp-content/uploads/2024/05/Redbreast_PX_Edition_web.png","b33":"https://www.glenglassaugh.com/wp-content/uploads/2026/07/gg-us-15.png","b30":"https://ik.imagekit.io/cvygf2xse/aberlour/wp-content/uploads/2024/12/Aberlour-Abunadh-Collection-1-scaled-aspect-ratio-4-4.jpg?tr=q-80,w-800"};
 const failed=new Set();
+const tf=w=>{const z=+w.zoom||1,x=+w.ox||0,y=+w.oy||0;return z===1&&!x&&!y?'':` style="transform:translate(${x}%,${y}%) scale(${z})"`};
 const srcOf=w=>{if(w.imgData)return w.imgData;const u=!w.photoOff&&PHOTO[w.id];return u&&!failed.has(u)?u:''};
 let fRaf=0;
 document.addEventListener('error',e=>{
@@ -261,7 +268,7 @@ const tierOf=w=>tiers.some(t=>t.id===w.tier)?w.tier:'';
 const list=t=>[...items.values()].filter(w=>tierOf(w)===t).sort((a,b)=>(a.order-b.order)||(a.id<b.id?-1:1));
 function card(w){
   const src=srcOf(w);
-  return `<div class="card${src?'':' nophoto'}" tabindex="0" data-id="${esc(w.id)}" title="${esc([w.en,STY[styOf(w)],w.memo].filter(Boolean).join(' · '))}"><div class="pic">${src?`<img src="${esc(src)}" alt="" draggable="false" referrerpolicy="no-referrer" loading="lazy">`:bottle(w)}</div><span class="nm">${esc(w.name)}</span>${w.tag?`<span class="tag">${esc(w.tag)}</span>`:''}</div>`;
+  return `<div class="card${src?'':' nophoto'}" tabindex="0" data-id="${esc(w.id)}" title="${esc([w.en,STY[styOf(w)],w.memo].filter(Boolean).join(' · '))}"><div class="pic">${src?`<img src="${esc(src)}" alt="" draggable="false" referrerpolicy="no-referrer" loading="lazy"${tf(w)}>`:bottle(w)}</div><span class="nm">${esc(w.name)}</span>${w.tag?`<span class="tag">${esc(w.tag)}</span>`:''}</div>`;
 }
 function render(){
   if(pd&&pd.started){needRender=true;return}
@@ -285,7 +292,7 @@ function status(){
 /* ---------- storage ---------- */
 const fb=initializeApp(FB_CONFIG),auth=getAuth(fb),fs=getFirestore(fb);
 let uid=null,unsubs=[];
-const clean=w=>({id:w.id,photoOff:!!w.photoOff,name:w.name,en:w.en||'',tag:w.tag||'',style:w.style||'mix',label:w.label||'',shape:w.shape||'round',tier:w.tier||'',order:+w.order||0,imgData:w.imgData||'',memo:w.memo||''});
+const clean=w=>({id:w.id,photoOff:!!w.photoOff,name:w.name,en:w.en||'',tag:w.tag||'',style:w.style||'mix',label:w.label||'',shape:w.shape||'round',tier:w.tier||'',order:+w.order||0,imgData:w.imgData||'',memo:w.memo||'',zoom:Math.round((+w.zoom||1)*100)/100,ox:Math.round((+w.ox||0)*10)/10,oy:Math.round((+w.oy||0)*10)/10});
 const wq={};
 const wRef=id=>doc(fs,'users',uid,'whiskies',id);
 const bRef=()=>doc(fs,'users',uid,'config','board');
@@ -445,7 +452,7 @@ const canPhoto=()=>mode==='db';
 async function photoFrom(file){
   if(!file||!/^image\//.test(file.type))throw new Error('이미지 파일만 올릴 수 있어요');
   const blob=await shrink(file);
-  return{img:'',imgData:await toURL(blob),photoOff:false};
+  return{img:'',imgData:await toURL(blob),photoOff:false,zoom:1,ox:0,oy:0};
 }
 document.addEventListener('dragover',e=>{
   if(!e.dataTransfer||![...e.dataTransfer.types].includes('Files'))return;
@@ -486,17 +493,31 @@ function hide(){$('#ovI').hidden=true;$('#ovT').hidden=true;$('#ovP').hidden=tru
 function disarm(){if(armed){armed.el.textContent=armed.text;armed=null}}
 function arm(el,text,go){if(armed&&armed.el===el){disarm();go();return}disarm();armed={el,text:el.textContent};el.textContent=text;setTimeout(()=>{if(armed&&armed.el===el)disarm()},4000)}
 function drawPv(){
-  const w={...(cur.base||{}),id:cur.id,style:$('#iSty').value,img:cur.img,imgData:cur.imgData,photoOff:cur.photoOff};
+  const w={...(cur.base||{}),id:cur.id,style:$('#iSty').value,img:cur.img,imgData:cur.imgData,photoOff:cur.photoOff,zoom:cur.zoom,ox:cur.ox,oy:cur.oy};
   const src=srcOf(w);
-  $('#pv').innerHTML=src?`<img src="${esc(src)}" alt="" referrerpolicy="no-referrer">`:bottle(w);
+  $('#pv').innerHTML=(src?`<img src="${esc(src)}" alt="" referrerpolicy="no-referrer"${tf(w)}>`:bottle(w))+`<span class="nm" id="pvN"></span>`;
+  $('#pvN').textContent=$('#iName').value;
+  $('#pv').classList.toggle('adj',!!src);
+  $('#fit').hidden=$('#fitN').hidden=!src;
+  $('#zm').value=cur.zoom;
   $('#rm').hidden=!src;
   $('#pb').hidden=!canPhoto();
   $('#upn').textContent=canPhoto()?'사진을 여기에 끌어다 놓거나 붙여넣기(⌘V)해도 돼요':'로그인하면 사진을 넣을 수 있어요';
 }
+function applyFit(){const im=$('#pv img');if(im)im.style.transform=`translate(${cur.ox}%,${cur.oy}%) scale(${cur.zoom})`;$('#zm').value=cur.zoom}
+let pan=null;
+$('#pv').addEventListener('pointerdown',e=>{const im=$('#pv img');if(!cur||!im||e.button)return;e.preventDefault();$('#pv').setPointerCapture(e.pointerId);pan={x:e.clientX,y:e.clientY,ox:cur.ox,oy:cur.oy,w:im.offsetWidth,h:im.offsetHeight}});
+$('#pv').addEventListener('pointermove',e=>{if(!pan)return;cur.ox=pan.ox+(e.clientX-pan.x)/pan.w*100;cur.oy=pan.oy+(e.clientY-pan.y)/pan.h*100;applyFit()});
+const panEnd=()=>{pan=null};
+$('#pv').addEventListener('pointerup',panEnd);$('#pv').addEventListener('pointercancel',panEnd);
+$('#pv').addEventListener('wheel',e=>{if(!cur||!$('#pv img'))return;e.preventDefault();cur.zoom=Math.min(3,Math.max(.4,cur.zoom*(1-e.deltaY*.0015)));applyFit()},{passive:false});
+$('#zm').addEventListener('input',e=>{cur.zoom=+e.target.value;applyFit()});
+$('#fitR').addEventListener('click',()=>{cur.zoom=1;cur.ox=0;cur.oy=0;applyFit()});
+$('#iName').addEventListener('input',()=>{const n=$('#pvN');if(n)n.textContent=$('#iName').value});
 function openItem(id){
   if(mode!=='db')return;
   const w=id?items.get(id):null;if(id&&!w)return;
-  cur={id:w?w.id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),base:w,img:w?w.img||'':'',imgData:w?w.imgData||'':'',photoOff:w?!!w.photoOff:false};
+  cur={id:w?w.id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),base:w,img:w?w.img||'':'',imgData:w?w.imgData||'':'',photoOff:w?!!w.photoOff:false,zoom:w?+w.zoom||1:1,ox:w?+w.ox||0:0,oy:w?+w.oy||0:0};
   $('#tI').textContent=w?'위스키 편집':'새 위스키';
   $('#iName').value=w?w.name:'';$('#iEn').value=w?w.en||'':'';$('#iTag').value=w?w.tag||'':'';$('#iG').href=gimg(w||{name:''});
   $('#iSty').value=w?styOf(w):'mix';$('#iMemo').value=w?w.memo||'':'';
@@ -513,11 +534,12 @@ async function dlgPhoto(f){
 $('#iSty').addEventListener('change',()=>cur&&drawPv());
 $('#up').addEventListener('click',()=>$('#file').click());
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)dlgPhoto(f)});
-$('#rm').addEventListener('click',()=>{cur.img='';cur.imgData='';cur.photoOff=true;drawPv()});
+$('#rm').addEventListener('click',()=>{cur.img='';cur.imgData='';cur.photoOff=true;cur.zoom=1;cur.ox=0;cur.oy=0;drawPv()});
 document.addEventListener('paste',e=>{
-  if(!$('#ovT').hidden||/INPUT|TEXTAREA/.test(e.target.tagName))return;
+  if(!$('#ovT').hidden)return;
   const its=[...(e.clipboardData&&e.clipboardData.items||[])];
   const it=its.find(i=>i.type.startsWith('image/'));
+  if(/INPUT|TEXTAREA/.test(e.target.tagName)&&!it)return;
   const target=!$('#ovI').hidden?'dlg':!$('#ovP').hidden?'fill':(hoverId||(document.activeElement&&document.activeElement.classList.contains('card')&&document.activeElement.dataset.id));
   if(!target)return;
   if(!it){if(its.length){e.preventDefault();note('이미지가 아니라 링크가 복사됐어요 — 사진을 우클릭 → 이미지 복사로 다시 복사해 주세요')}return}
@@ -531,7 +553,7 @@ $('#fI').addEventListener('submit',e=>{
   const tier=$('#iTier').value,b=cur.base;
   let order=b?b.order:0;
   if(!b||tierOf(b)!==tier){const l=list(tier);order=l.length?l[l.length-1].order+1000:1000}
-  const after={...(b||{label:'#efe8da',shape:'round'}),id:cur.id,name,en:$('#iEn').value.trim(),tag:$('#iTag').value.trim(),style:$('#iSty').value,memo:$('#iMemo').value.trim(),tier,order,img:cur.img,imgData:cur.imgData,photoOff:cur.photoOff&&!cur.imgData};
+  const after={...(b||{label:'#efe8da',shape:'round'}),id:cur.id,name,en:$('#iEn').value.trim(),tag:$('#iTag').value.trim(),style:$('#iSty').value,memo:$('#iMemo').value.trim(),tier,order,img:cur.img,imgData:cur.imgData,photoOff:cur.photoOff&&!cur.imgData,zoom:cur.zoom,ox:cur.ox,oy:cur.oy};
   commit([{id:cur.id,after}]);hide();
 });
 $('#del').addEventListener('click',e=>arm(e.currentTarget,'한 번 더 누르면 삭제',()=>{commit([{id:cur.id,after:null}]);hide()}));
@@ -553,7 +575,7 @@ function pShow(){
   $('#pEn').textContent=w.en||'';
   $('#pLink').hidden=false;$('#pLink').href=gimg(w);
   const src=srcOf(w);
-  $('#pPv').innerHTML=src?`<img src="${esc(src)}" alt="" referrerpolicy="no-referrer">`:bottle(w);
+  $('#pPv').innerHTML=src?`<img src="${esc(src)}" alt="" referrerpolicy="no-referrer"${tf(w)}>`:bottle(w);
 }
 function openFill(){
   if(!canPhoto()){$('#sv').textContent='로그인하면 사진을 넣을 수 있어요';return}
