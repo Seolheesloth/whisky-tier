@@ -54,6 +54,13 @@ body.app .top button{app-region:no-drag;-webkit-app-region:no-drag}
 
 <style>
 main{padding:0 16px 48px}
+.bbar{display:flex;justify-content:flex-end;margin:0 0 8px}
+.tg{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid #333;border-radius:999px;background:#161616;font-size:14px}
+.tg .sw2{position:relative;width:34px;height:20px;border-radius:10px;background:#444;transition:background .15s}
+.tg .sw2::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.tg[aria-pressed=true] .sw2{background:var(--acc)}
+.tg[aria-pressed=true] .sw2::after{transform:translateX(14px)}
+body.hidepr .card .pr{display:none}
 .row{display:grid;grid-template-columns:var(--lw) minmax(0,1fr);gap:3px;margin-bottom:3px}
 .lab{border:0;border-radius:0;display:grid;place-items:center;min-height:var(--cs);padding:4px;color:#111;font:500 clamp(20px,2.6vw,30px)/1.05 'Noto Sans KR',sans-serif;word-break:keep-all;overflow-wrap:anywhere}
 .lab:hover{filter:brightness(1.06)}
@@ -90,6 +97,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .hint{color:var(--mut);font-size:14px;margin:14px 0 0}
 </style>
 <main>
+  <div class="bbar"><button type="button" class="tg" id="prTg" aria-pressed="true"><span class="sw2"></span>가격 표시</button></div>
   <section id="board" aria-label="티어"></section>
   <button type="button" id="addTier">+ 티어 추가</button>
   <section class="poolwrap" aria-label="미분류">
@@ -756,6 +764,15 @@ $('#reset').addEventListener('click',e=>arm(e.currentTarget,'한 번 더 누르�
     show(v);
   }catch(_){if(c)show(c);else el.textContent='버전 정보 없음'}
 })();
+
+/* ---------- price label toggle (remembered on this device) ---------- */
+{
+  const b=$('#prTg');
+  const set=on=>{document.body.classList.toggle('hidepr',!on);b.setAttribute('aria-pressed',on);b.title=on?'가격 숨기기':'가격 보이기'};
+  let on=true;try{on=localStorage.getItem('whisky-showprice')!=='0'}catch(_){}
+  set(on);
+  b.addEventListener('click',()=>{on=!on;set(on);try{localStorage.setItem('whisky-showprice',on?'1':'0')}catch(_){}});
+}
 
 /* ---------- auth + boot ---------- */
 $('#login').addEventListener('click',()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>{$('#sv').textContent='로그인 실패: '+e.message}));
