@@ -38,7 +38,7 @@ body.app .top button{app-region:no-drag;-webkit-app-region:no-drag}
 </style>
 <header class="top">
   <div>
-    <h1>내 위스키 티어<span class="ver" id="ver" title="GitHub 최근 커밋 메시지">버전 확인 중…</span></h1>
+    <h1><span id="ttl">내 위스키 티어</span><span class="ver" id="ver" title="GitHub 최근 커밋 메시지">버전 확인 중…</span></h1>
     <p id="stat">불러오는 중…</p>
   </div>
   <div class="tools">
@@ -54,7 +54,18 @@ body.app .top button{app-region:no-drag;-webkit-app-region:no-drag}
 
 <style>
 main{padding:0 16px 48px}
-.bbar{display:flex;justify-content:flex-end;margin:0 0 8px}
+.bbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+.bsp{flex:1}
+.nick{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;color:var(--mut)}
+.nick input{width:110px;min-height:40px;padding:6px 10px}
+.tabs{display:flex;gap:6px;overflow-x:auto;max-width:100%;padding-bottom:2px}
+.tabs button{flex:none;min-height:40px;padding:0 14px;border:1px solid #333;border-radius:8px;background:#121212;color:var(--mut);font-size:14px;white-space:nowrap}
+.tabs button[aria-current=page]{background:var(--acc);border-color:var(--acc);color:#111;font-weight:700}
+.tabs .nb{border-style:dashed}
+.mem{display:grid;gap:6px;margin:4px 0 14px}
+.mem div{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #2e2e2e;border-radius:8px;font-size:14px}
+.mem div span{flex:1;overflow-wrap:anywhere}
+.mem button{min-height:32px;padding:0 10px}
 .tg{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid #333;border-radius:999px;background:#161616;font-size:14px}
 .tg .sw2{position:relative;width:34px;height:20px;border-radius:10px;background:#444;transition:background .15s}
 .tg .sw2::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
@@ -97,7 +108,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .hint{color:var(--mut);font-size:14px;margin:14px 0 0}
 </style>
 <main>
-  <div class="bbar"><button type="button" class="tg" id="prTg" aria-pressed="true"><span class="sw2"></span>가격 표시</button></div>
+  <div class="bbar"><nav class="tabs" id="tabs" aria-label="탭"></nav><span class="bsp"></span><label class="nick" id="nickRow" hidden>내 이름<input id="nick" maxlength="12" placeholder="예: 민수"></label><button type="button" class="tg pri" id="bcopy" hidden>주소 복사</button><button type="button" class="tg" id="bset" hidden>모임 설정</button><button type="button" class="tg" id="prTg" aria-pressed="true"><span class="sw2"></span>가격 표시</button></div>
   <section id="board" aria-label="티어"></section>
   <button type="button" id="addTier">+ 티어 추가</button>
   <section class="poolwrap" aria-label="미분류">
@@ -211,6 +222,19 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:#111}
 .chk{display:flex;align-items:center;gap:8px;margin:0;color:#cfcfcf}
 .chk input{width:20px;min-height:20px;height:20px}
 </style>
+<div class="ov" id="ovB" hidden>
+  <form class="sheet small" id="fB" autocomplete="off">
+    <div class="dh"><h2 id="bT">모임 설정</h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
+    <label>모임 이름<input id="bName" required maxlength="20" placeholder="예: 12월 송년회"></label>
+    <p class="sm" id="bNote" style="text-align:start;margin:0 0 12px">친구는 같은 앱 주소에서 Google로 로그인하면 이 모임 탭이 보여요. Peter님 개인 리스트는 친구에게 보이지 않아요.</p>
+    <div class="df">
+      <button type="button" class="btn dan" id="bDel">모임 삭제</button><span></span>
+      <button type="button" class="btn" data-close>닫기</button>
+      <button class="btn pri" id="bSave">저장</button>
+    </div>
+  </form>
+</div>
+
 <div class="ov" id="ovP" hidden>
   <div class="sheet">
     <div class="dh"><h2>사진 채우기 <span id="pN" style="color:var(--mut);font-weight:400"></span></h2><button type="button" class="x" data-close aria-label="닫기">×</button></div>
@@ -242,7 +266,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:#111}
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import {getFirestore,doc,collection,setDoc,deleteDoc,onSnapshot,writeBatch} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {getFirestore,doc,collection,setDoc,deleteDoc,onSnapshot,writeBatch,query,where,updateDoc,getDocs,getDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const OWNER='peterconcept@gmail.com';
 const WORKER_URL='https://whisky-lookup.peterconcept.workers.dev';
 const FB_CONFIG={
   apiKey:"AIzaSyDB-LYbL_-tDqcXwQhAhKVy-hZ7YwZMvms",
@@ -294,14 +319,14 @@ const tierOf=w=>tiers.some(t=>t.id===w.tier)?w.tier:'';
 const list=t=>[...items.values()].filter(w=>tierOf(w)===t).sort((a,b)=>(a.order-b.order)||(a.id<b.id?-1:1));
 function card(w){
   const src=srcOf(w);
-  return `<div class="card${src?'':' nophoto'}" tabindex="0" data-id="${esc(w.id)}" title="${esc([w.en,STY[styOf(w)],w.memo].filter(Boolean).join(' · '))}"><div class="pic">${src?`<img src="${esc(src)}" alt="" draggable="false" referrerpolicy="no-referrer" loading="lazy"${tf(w)}>`:bottle(w)}</div><span class="nmw"><span class="nm">${esc(w.name)}</span>${w.price>0?`<span class="pr">${money(w.price)}</span>`:''}</span>${w.tag?`<span class="tag">${esc(w.tag)}</span>`:''}</div>`;
+  return `<div class="card${src?'':' nophoto'}" tabindex="0" data-id="${esc(w.id)}" title="${esc([w.en,STY[styOf(w)],w.memo,w.by?'추가: '+w.by:''].filter(Boolean).join(' · '))}"><div class="pic">${src?`<img src="${esc(src)}" alt="" draggable="false" referrerpolicy="no-referrer" loading="lazy"${tf(w)}>`:bottle(w)}</div><span class="nmw"><span class="nm">${esc(w.name)}</span>${w.price>0?`<span class="pr">${money(w.price)}</span>`:''}</span>${w.tag?`<span class="tag">${esc(w.tag)}</span>`:''}</div>`;
 }
 function render(){
   if(pd&&pd.started){needRender=true;return}
   needRender=false;
   $('#board').innerHTML=tiers.map(t=>`<div class="row"><button type="button" class="lab" data-tid="${esc(t.id)}" style="background:${hex(t.color,'#cfcfcf')}" aria-label="${esc(t.name)} 티어 편집">${esc(t.name)}</button><div class="zone" data-t="${esc(t.id)}">${list(t.id).map(card).join('')}</div></div>`).join('');
   const p=list('');
-  $('#pool').innerHTML=p.map(card).join('')||(mode==='signedout'?'<p class="empty">Google로 로그인하면 내 위스키 목록이 나와요.</p>':mode==='loading'?'<p class="empty">불러오는 중…</p>':items.size?'<p class="empty">모든 병이 자리를 찾았어요.</p>':'<p class="empty">아직 위스키가 없어요. <button type="button" class="btn pri" id="seedBtn">내 위스키 47병 불러오기</button> 또는 ‘+ 위스키 추가’로 시작하세요.</p>');
+  $('#pool').innerHTML=p.map(card).join('')||(mode==='signedout'?'<p class="empty">Google로 로그인하면 내 위스키 목록이 나와요.</p>':mode==='denied'?'<p class="empty">이 모임은 링크 편집이 꺼져 있거나 없어진 모임이에요. 초대받았다면 Google로 로그인해 주세요.</p>':mode==='loading'?'<p class="empty">불러오는 중…</p>':items.size?'<p class="empty">모든 병이 자리를 찾았어요.</p>':scope.t==='board'?'<p class="empty">아직 위스키가 없어요. ‘+ 위스키 추가’로 같이 마신 위스키를 넣어 보세요.</p>':(email===OWNER?'<p class="empty">아직 위스키가 없어요. <button type="button" class="btn pri" id="seedBtn">내 위스키 47병 불러오기</button> 또는 ‘+ 위스키 추가’로 시작하세요.</p>':'<p class="empty">나만 보는 개인 리스트예요. ‘+ 위스키 추가’로 시작하세요. 친구들과 같이 보는 건 모임 탭이에요.</p>'));
   for(const b of ['add','fill','reset'])$('#'+b).disabled=mode!=='db';
   $('#pc').textContent=p.length?p.length+'병':'';
   $('#stat').textContent=mode==='signedout'?'로그인이 필요해요':mode==='loading'?'불러오는 중…':`${items.size}병 · 티어에 놓인 병 ${items.size-p.length} · 미분류 ${p.length}`;
@@ -317,17 +342,18 @@ function status(){
 
 /* ---------- storage ---------- */
 const fb=initializeApp(FB_CONFIG),auth=getAuth(fb),fs=getFirestore(fb);
-let uid=null,unsubs=[];
-const clean=w=>({id:w.id,photoOff:!!w.photoOff,name:w.name,en:w.en||'',tag:w.tag||'',style:w.style||'mix',label:w.label||'',shape:w.shape||'round',tier:w.tier||'',order:+w.order||0,imgData:w.imgData||'',imgUrl:/^https:\/\//.test(w.imgUrl||'')?w.imgUrl:'',memo:w.memo||'',price:+w.price>0?Math.round(+w.price*100)/100:0,priceAt:String(w.priceAt||''),priceManual:!!w.priceManual,zoom:Math.round((+w.zoom||1)*100)/100,ox:Math.round((+w.ox||0)*10)/10,oy:Math.round((+w.oy||0)*10)/10});
+let uid=null,email='',unsubs=[],scope={t:'me'},scopeTok=0,boards=new Map(),boardsUnsub=null,boardsLoaded=false,wantTab='me',guest=false,linkBoard='',linkIds=new Set();
+const clean=w=>({id:w.id,photoOff:!!w.photoOff,name:w.name,en:w.en||'',tag:w.tag||'',style:w.style||'mix',label:w.label||'',shape:w.shape||'round',tier:w.tier||'',order:+w.order||0,by:String(w.by||'').slice(0,40),imgData:w.imgData||'',imgUrl:/^https:\/\//.test(w.imgUrl||'')?w.imgUrl:'',memo:w.memo||'',price:+w.price>0?Math.round(+w.price*100)/100:0,priceAt:String(w.priceAt||''),priceManual:!!w.priceManual,zoom:Math.round((+w.zoom||1)*100)/100,ox:Math.round((+w.ox||0)*10)/10,oy:Math.round((+w.oy||0)*10)/10});
 const wq={};
-const wRef=id=>doc(fs,'users',uid,'whiskies',id);
-const bRef=()=>doc(fs,'users',uid,'config','board');
-function write(ref,data,key){
+const wRef=id=>scope.t==='board'?doc(fs,'boards',scope.id,'whiskies',id):doc(fs,'users',uid,'whiskies',id);
+const colRef=()=>scope.t==='board'?collection(fs,'boards',scope.id,'whiskies'):collection(fs,'users',uid,'whiskies');
+const bRef=()=>scope.t==='board'?doc(fs,'boards',scope.id):doc(fs,'users',uid,'config','board');
+function write(ref,data,key,merge){
   pend++;lastErr=null;status();
-  wq[ref.path]=(wq[ref.path]||Promise.resolve()).then(()=>data?setDoc(ref,data):deleteDoc(ref)).catch(e=>{lastErr=e;recent.delete(key)}).finally(()=>{pend--;status()});
+  wq[ref.path]=(wq[ref.path]||Promise.resolve()).then(()=>data?(merge?setDoc(ref,data,{merge:true}):setDoc(ref,data)):deleteDoc(ref)).catch(e=>{lastErr=e;recent.delete(key)}).finally(()=>{pend--;status()});
 }
 function persist(id,w){if(mode!=='db')return;recent.set(id,Date.now());write(wRef(id),w?clean(w):null,id)}
-function persistTiers(){if(mode!=='db')return;recent.set('#tiers',Date.now());write(bRef(),{tiers:tiers.map(t=>({id:t.id,name:t.name,color:t.color}))},'#tiers')}
+function persistTiers(){if(mode!=='db')return;recent.set('#tiers',Date.now());write(bRef(),{tiers:tiers.map(t=>({id:t.id,name:t.name,color:t.color}))},'#tiers',scope.t==='board')}
 function apply(changes,tiersNew){
   for(const c of changes){
     if(c.after){items.set(c.id,c.after);persist(c.id,c.after)}
@@ -348,7 +374,9 @@ function undo(){
   $('#undo').disabled=!hist.length;
 }
 function subscribe(){
-  unsubs.push(onSnapshot(collection(fs,'users',uid,'whiskies'),snap=>{
+  const tok=scopeTok;
+  unsubs.push(onSnapshot(colRef(),snap=>{
+    if(tok!==scopeTok)return;
     const m=new Map();
     for(const d of snap.docs){const v=d.data()||{};m.set(d.id,{...v,id:d.id})}
     const now=Date.now();
@@ -358,16 +386,133 @@ function subscribe(){
     }
     items=m;if(mode==='loading')mode='db';
     render();status();
-  },e=>{$('#sv').textContent='불러오기 실패: '+e.message}));
+  },e=>{if(tok===scopeTok)$('#sv').textContent='불러오기 실패: '+e.message}));
   unsubs.push(onSnapshot(bRef(),s=>{
-    if(Date.now()-(recent.get('#tiers')||0)<4000)return;
+    if(tok!==scopeTok)return;
     const v=s.exists()?s.data():null;
+    if(scope.t==='board'){
+      if(!v){dropLink(scope.id);if(guest){mode='denied';render();return}switchScope({t:'me'});$('#sv').textContent='모임이 삭제됐거나 멤버에서 빠졌어요';return}
+      boards.set(scope.id,{...v,id:scope.id});renderTabs();
+      if(v.linkEdit!==true&&uid&&v.owner===uid)updateDoc(doc(fs,'boards',scope.id),{linkEdit:true}).catch(()=>{});
+      if(v.owner!==uid)addLink(scope.id);
+    }
+    if(Date.now()-(recent.get('#tiers')||0)<4000)return;
     if(v&&Array.isArray(v.tiers)&&v.tiers.length)tiers=v.tiers.map(t=>({id:String(t.id),name:String(t.name),color:String(t.color)}));
     render();
-  },()=>{}));
+  },e=>{if(tok===scopeTok&&scope.t==='board'){dropLink(scope.id);if(guest){mode='denied';render();return}linkIds.delete(scope.id);boards.delete(scope.id);switchScope({t:'me'});$('#sv').textContent='모임을 열 수 없어요 — 초대된 Gmail이 아니거나 링크 편집이 꺼져 있어요'}}));
 }
+function switchScope(next){
+  unsubs.forEach(f=>f());unsubs=[];scopeTok++;
+  hist=[];recent.clear();$('#undo').disabled=true;hide();
+  items=new Map();tiers=DEF_TIERS.map(t=>({...t}));
+  scope=next;mode=uid||guest?'loading':'signedout';
+  if(!guest)try{localStorage.setItem('whisky-tab',next.t==='board'?next.id:'me')}catch(_){}
+  renderTabs();render();status();
+  if(uid||guest)subscribe();
+}
+function renderTabs(){
+  const el=$('#tabs');
+  $('#nickRow').hidden=!guest;
+  if(guest){const b=boards.get(scope.id);el.innerHTML=`<button type="button" aria-current="page">${esc((b&&b.name)||'모임')} · 게스트</button>`;$('#bset').hidden=true;$('#bcopy').hidden=!b;$('#ttl').textContent=(b&&b.name)||'모임';return}
+  if(!uid){el.innerHTML='';$('#bset').hidden=true;$('#bcopy').hidden=true;$('#ttl').textContent='내 위스키 티어';return}
+  const bl=[...boards.values()].sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+  el.innerHTML=`<button type="button" data-tab="me"${scope.t==='me'?' aria-current="page"':''}>내 위스키</button>`+
+    bl.map(b=>`<button type="button" data-tab="${esc(b.id)}"${scope.t==='board'&&scope.id===b.id?' aria-current="page"':''}>${esc(b.name||'모임')}</button>`).join('')+
+    `<button type="button" class="nb" data-tab="+">+ 모임 만들기</button>`;
+  const cb=scope.t==='board'&&boards.get(scope.id);
+  $('#bset').hidden=!cb;$('#bcopy').hidden=!cb;
+  $('#ttl').textContent=cb?(cb.name||'모임'):'내 위스키 티어';
+}
+$('#tabs').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-tab]');if(!b)return;
+  const t=b.dataset.tab;
+  if(t==='+')return openBoard(null);
+  if(t==='me'){if(scope.t!=='me')switchScope({t:'me'});return}
+  if(!(scope.t==='board'&&scope.id===t))switchScope({t:'board',id:t});
+});
+function watchBoards(){
+  boardsLoaded=false;
+  boardsUnsub=onSnapshot(query(collection(fs,'boards'),where('members','array-contains',email)),snap=>{
+    const first=!boardsLoaded;boardsLoaded=true;
+    const nb=new Map(snap.docs.map(d=>[d.id,{...d.data(),id:d.id}]));
+    for(const id of linkIds)if(!nb.has(id)&&boards.has(id))nb.set(id,boards.get(id));
+    boards=nb;
+    if(scope.t==='board'&&!boards.has(scope.id)){switchScope({t:'me'});return}
+    if(first){for(const id of getLinks())if(!boards.has(id)){linkIds.add(id);getDoc(doc(fs,'boards',id)).then(d=>{if(d.exists()){boards.set(id,{...d.data(),id});renderTabs()}else{dropLink(id);linkIds.delete(id)}}).catch(()=>{dropLink(id);linkIds.delete(id)})}
+      const saved=wantTab;if(saved!=='me'&&scope.t==='me'&&(boards.has(saved)||saved===linkBoard)){if(!boards.has(saved))linkIds.add(saved);switchScope({t:'board',id:saved});return}}
+    renderTabs();render();
+  },e=>{$('#sv').textContent='모임 목록을 못 불러왔어요 (보안 규칙 확인): '+e.message});
+}
+
+/* ---------- 모임 links remembered on this device ---------- */
+const getLinks=()=>{try{return JSON.parse(localStorage.getItem('whisky-links')||'[]').filter(x=>/^[\w-]+$/.test(x))}catch(_){return []}};
+const setLinks=a=>{try{localStorage.setItem('whisky-links',JSON.stringify([...new Set(a)].slice(-20)))}catch(_){}};
+const addLink=id=>setLinks([...getLinks().filter(x=>x!==id),id]);
+const dropLink=id=>setLinks(getLinks().filter(x=>x!==id));
+
+/* ---------- invite link: copy app address that opens this 모임 ---------- */
+{
+  // a link like …/whisky-tier/#board=ID opens that 모임 tab after login
+  const m=location.hash.match(/^#board=([\w-]+)$/);
+  if(m){linkBoard=m[1];addLink(m[1]);try{localStorage.setItem('whisky-tab',m[1])}catch(_){}history.replaceState(null,'',location.pathname+location.search)}
+  else{const l=getLinks();if(l.length)linkBoard=l[l.length-1]}
+}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(_){}
+  const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();
+  let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();return ok;
+}
+$('#bcopy').addEventListener('click',async()=>{
+  const b=scope.t==='board'&&boards.get(scope.id);if(!b)return;
+  const url=location.origin+location.pathname+'#board='+scope.id;
+  const text=`${b.name||'모임'} 위스키 티어 같이 정해요! 로그인 없이 링크로 바로 편집할 수 있어요\n${url}`;
+  const btn=$('#bcopy'),ok=await copyText(text);
+  btn.textContent=ok?'복사됐어요':'복사 실패';
+  $('#sv').textContent=ok?'초대 주소를 복사했어요 — 카톡·문자에 붙여넣으세요':'복사가 안 됐어요: '+url;
+  setTimeout(()=>{btn.textContent='주소 복사'},1800);
+});
+
+{try{$('#nick').value=localStorage.getItem('whisky-nick')||''}catch(_){}
+ $('#nick').addEventListener('change',()=>{try{localStorage.setItem('whisky-nick',$('#nick').value.trim())}catch(_){}});}
+
+/* ---------- board (모임) dialog ---------- */
+let curB=null;
+function openBoard(id){
+  const b=id?boards.get(id):null;if(id&&!b)return;
+  curB=b?{id,name:b.name||'',owner:b.owner}:{id:null,name:'',owner:uid};
+  const own=curB.owner===uid;
+  $('#bT').textContent=id?'모임 설정':'새 모임 만들기';
+  $('#bName').value=curB.name;$('#bName').disabled=!own;
+  $('#bDel').hidden=!(id&&own);$('#bSave').hidden=!own;$('#bSave').textContent=id?'저장':'만들기';
+  $('#bNote').textContent=own?'링크를 받은 사람은 로그인 없이 누구나 같이 편집할 수 있어요. 모임 탭의 ‘주소 복사’로 친구에게 보내세요. 개인 리스트는 친구에게 보이지 않아요.':'모임 이름 변경과 삭제는 만든 사람만 할 수 있어요. 위스키 추가·이동은 누구나 할 수 있어요.';
+  disarm();show('#ovB');if(own)$('#bName').focus();
+}
+$('#bset').addEventListener('click',()=>scope.t==='board'&&openBoard(scope.id));
+$('#fB').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const name=$('#bName').value.trim();if(!name||!curB)return;
+  try{
+    if(curB.id){await updateDoc(doc(fs,'boards',curB.id),{name,linkEdit:true});hide();$('#sv').textContent='모임 설정 저장됨'}
+    else{
+      const ref=doc(collection(fs,'boards'));
+      await setDoc(ref,{name,owner:uid,ownerEmail:email,members:[email],linkEdit:true,tiers:DEF_TIERS,createdAt:new Date().toISOString()});
+      hide();boards.set(ref.id,{name,owner:uid,ownerEmail:email,members:[email],linkEdit:true,id:ref.id,createdAt:new Date().toISOString()});
+      switchScope({t:'board',id:ref.id});
+    }
+  }catch(err){$('#bNote').textContent='저장 실패: '+err.message+' (Firestore 보안 규칙을 확인해 주세요)'}
+});
+$('#bDel').addEventListener('click',e=>arm(e.currentTarget,'한 번 더 누르면 모임과 위스키 전부 삭제',async()=>{
+  const id=curB.id;if(!id)return;
+  try{
+    const snap=await getDocs(collection(fs,'boards',id,'whiskies'));
+    for(let i=0;i<snap.docs.length;i+=400){const b=writeBatch(fs);snap.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit()}
+    await deleteDoc(doc(fs,'boards',id));
+    hide();switchScope({t:'me'});$('#sv').textContent='모임을 삭제했어요';
+  }catch(err){$('#bNote').textContent='삭제 실패: '+err.message}
+}));
+
 async function seed(){
-  if(mode!=='db'||items.size)return;
+  if(mode!=='db'||items.size||scope.t!=='me'||email!==OWNER)return;
   const b=writeBatch(fs);SEED.forEach(w=>b.set(wRef(w.id),clean(w)));
   $('#sv').textContent='목록 만드는 중…';
   try{await b.commit();status()}catch(e){$('#sv').textContent='실패: '+e.message}
@@ -515,7 +660,7 @@ document.addEventListener('pointerover',e=>{const c=e.target.closest&&e.target.c
 let cur=null,armed=null;
 $('#iSty').innerHTML=Object.entries(STY).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
 function show(id){$(id).hidden=false}
-function hide(){$('#ovI').hidden=true;$('#ovT').hidden=true;$('#ovP').hidden=true;cur=null;pCur=null;disarm()}
+function hide(){$('#ovI').hidden=true;$('#ovT').hidden=true;$('#ovP').hidden=true;$('#ovB').hidden=true;cur=null;pCur=null;disarm()}
 function disarm(){if(armed){armed.el.textContent=armed.text;armed=null}}
 function arm(el,text,go){if(armed&&armed.el===el){disarm();go();return}disarm();armed={el,text:el.textContent};el.textContent=text;setTimeout(()=>{if(armed&&armed.el===el)disarm()},4000)}
 function drawPv(){
@@ -561,7 +706,7 @@ async function dlgPhoto(f){
 }
 $('#iSty').addEventListener('change',()=>cur&&drawPv());
 async function callWorker(path,q){
-  const tok=await auth.currentUser.getIdToken();
+  const tok=auth.currentUser?await auth.currentUser.getIdToken():'';
   const r=await fetch(WORKER_URL+path,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({q})});
   let j={};try{j=await r.json()}catch(_){}
   if(!r.ok)throw new Error(j.error||('서버 오류 '+r.status));
@@ -600,6 +745,7 @@ async function autoFill(){
   const id=cur.id,b=$('#afB');
   b.disabled=true;$('#afS').textContent='찾는 중… 10~30초 걸려요';
   try{
+    if(!auth.currentUser)throw new Error('자동 채우기는 로그인한 앱 주인만 쓸 수 있어요 — 직접 입력해 주세요');
     const tok=await auth.currentUser.getIdToken();
     const r=await fetch(WORKER_URL+'/lookup',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({q})});
     let j={};try{j=await r.json()}catch(_){}
@@ -643,7 +789,8 @@ $('#fI').addEventListener('submit',e=>{
   if(!b||tierOf(b)!==tier){const l=list(tier);order=l.length?l[l.length-1].order+1000:1000}
   const pv=Math.round((+$('#iPrice').value||0)*100)/100;
   if(pv!==(Math.round((+cur.price||0)*100)/100)){cur.price=pv;cur.priceAt=pv>0?new Date().toISOString():'';cur.priceManual=false}
-  const after={...(b||{label:'#efe8da',shape:'round'}),id:cur.id,name,en:$('#iEn').value.trim(),tag:$('#iTag').value.trim(),style:$('#iSty').value,memo:$('#iMemo').value.trim(),tier,order,img:cur.img,imgData:cur.imgData,photoOff:cur.photoOff&&!cur.imgData&&!cur.imgUrl,imgUrl:cur.imgUrl,price:cur.price,priceAt:cur.priceAt,priceManual:cur.priceManual,zoom:cur.zoom,ox:cur.ox,oy:cur.oy};
+  const by=b?b.by||'':(scope.t==='board'?(guest?($('#nick').value.trim()||'게스트'):(auth.currentUser&&(auth.currentUser.displayName||'').split(' ')[0])||email.split('@')[0]):'');
+  const after={...(b||{label:'#efe8da',shape:'round'}),by,id:cur.id,name,en:$('#iEn').value.trim(),tag:$('#iTag').value.trim(),style:$('#iSty').value,memo:$('#iMemo').value.trim(),tier,order,img:cur.img,imgData:cur.imgData,photoOff:cur.photoOff&&!cur.imgData&&!cur.imgUrl,imgUrl:cur.imgUrl,price:cur.price,priceAt:cur.priceAt,priceManual:cur.priceManual,zoom:cur.zoom,ox:cur.ox,oy:cur.oy};
   commit([{id:cur.id,after}]);hide();
 });
 $('#del').addEventListener('click',e=>arm(e.currentTarget,'한 번 더 누르면 삭제',()=>{commit([{id:cur.id,after:null}]);hide()}));
@@ -736,7 +883,7 @@ document.addEventListener('click',e=>{
   const l=e.target.closest('.lab');if(l)openTier(l.dataset.tid);
 });
 document.addEventListener('keydown',e=>{
-  const open=!$('#ovI').hidden||!$('#ovT').hidden||!$('#ovP').hidden;
+  const open=!$('#ovI').hidden||!$('#ovT').hidden||!$('#ovP').hidden||!$('#ovB').hidden;
   if(e.key==='Escape'){if(pd&&pd.started)end(false);else if(open)hide();return}
   if(e.key==='Enter'&&!open&&e.target.classList.contains('card')){e.preventDefault();openItem(e.target.dataset.id);return}
   if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&!open&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();undo()}
@@ -778,11 +925,10 @@ $('#reset').addEventListener('click',e=>arm(e.currentTarget,'한 번 더 누르�
 $('#login').addEventListener('click',()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>{$('#sv').textContent='로그인 실패: '+e.message}));
 $('#logout').addEventListener('click',()=>signOut(auth));
 onAuthStateChanged(auth,u=>{
-  unsubs.forEach(f=>f());unsubs=[];hist=[];recent.clear();$('#undo').disabled=true;hide();
-  items=new Map();tiers=DEF_TIERS.map(t=>({...t}));
-  if(u){uid=u.uid;mode='loading';$('#login').hidden=true;$('#logout').hidden=false;$('#logout').textContent='로그아웃';$('#logout').title=u.email||'';subscribe()}
-  else{uid=null;mode='signedout';$('#login').hidden=false;$('#logout').hidden=true}
-  render();status();
+  if(boardsUnsub){boardsUnsub();boardsUnsub=null}
+  boards=new Map();
+  if(u){guest=false;try{wantTab=localStorage.getItem('whisky-tab')||'me'}catch(_){wantTab='me'}uid=u.uid;email=String(u.email||'').toLowerCase();$('#login').hidden=true;$('#logout').hidden=false;$('#logout').textContent='로그아웃';$('#logout').title=u.email||'';switchScope({t:'me'});watchBoards()}
+  else{uid=null;email='';$('#login').hidden=false;$('#logout').hidden=true;guest=!!linkBoard;switchScope(guest?{t:'board',id:linkBoard}:{t:'me'})}
 });
 render();
 }
