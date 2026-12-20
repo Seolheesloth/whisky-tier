@@ -30,6 +30,7 @@ button{cursor:pointer}
 .tools button,.btn{min-height:44px;padding:0 16px;border:1px solid #333;background:#161616;border-radius:8px;white-space:nowrap}
 .tools button:hover,.btn:hover{background:#1f1f1f}
 .tools button:disabled{opacity:.4;cursor:default}
+.gone{display:none!important}
 .pri{background:var(--acc)!important;color:#111!important;border-color:var(--acc)!important;font-weight:700}
 .dan{color:#ff8f8f}
 #sv{color:var(--mut);font-size:13px;min-width:7em}
@@ -43,11 +44,10 @@ body.app .top button{app-region:no-drag;-webkit-app-region:no-drag}
   </div>
   <div class="tools">
     <button type="button" id="add" class="pri">+ 위스키 추가</button>
-    <button type="button" id="fill">사진 채우기</button>
-    <button type="button" id="undo" disabled>되돌리기</button>
-    <button type="button" id="reset">전부 미분류로</button>
+    <button type="button" id="fill" class="gone">사진 채우기</button>
+    <button type="button" id="undo" class="gone" disabled>되돌리기</button>
+    <button type="button" id="reset" class="gone">전부 미분류로</button>
     <button type="button" id="login" class="pri" hidden>Google로 로그인</button>
-    <button type="button" id="logout" hidden>로그아웃</button>
     <span id="sv" aria-live="polite"></span>
   </div>
 </header>
@@ -101,10 +101,13 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 #addTier{margin-top:6px;width:100%;min-height:44px;background:transparent;border:1px dashed #333;border-radius:0;color:var(--mut)}
 #addTier:hover{color:var(--ink);border-color:#555}
 .poolwrap{margin-top:26px;background:#151515;padding:12px}
+.ph2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.ph2 h2{margin:0!important}
 .poolwrap h2{margin:0 0 10px;font:700 17px/1.3 'Noto Sans KR',sans-serif}
 .poolwrap h2 span{color:var(--mut);font-weight:400;margin-left:6px}
 .pool{background:transparent;min-height:var(--cs)}
 .empty{margin:0;padding:14px;color:var(--mut)}
+.lnk{background:none;border:0;padding:8px 0;color:var(--mut);text-decoration:underline;font-size:14px;min-height:44px}
 .hint{color:var(--mut);font-size:14px;margin:14px 0 0}
 </style>
 <main>
@@ -112,10 +115,11 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
   <section id="board" aria-label="티어"></section>
   <button type="button" id="addTier">+ 티어 추가</button>
   <section class="poolwrap" aria-label="미분류">
-    <h2>미분류<span id="pc"></span></h2>
+    <div class="ph2"><h2>미분류<span id="pc"></span></h2><button type="button" class="btn pri" id="add2">+ 위스키 추가</button></div>
     <div id="pool" class="zone pool" data-t=""></div>
   </section>
-  <p class="hint">카드를 끌어서 원하는 티어에 놓으세요. 같은 줄 안에서 순서도 바꿀 수 있어요. 사진은 ‘사진 채우기’에서 한 병씩 넣거나, 복사한 이미지를 카드에 마우스를 올린 채 ⌘V로 붙여넣으면 돼요. 사진 파일을 카드 위에 끌어다 놓아도 됩니다. 카드를 누르면 이름·메모를 고칠 수 있어요. 티어 이름 칸을 누르면 이름과 색을 바꿀 수 있어요. 휴대폰에서는 카드를 길게 누른 뒤 끌면 됩니다. Ctrl/⌘+Z로 되돌리기.</p>
+  <p class="hint">카드를 끌어서 티어에 놓으세요. 휴대폰에서는 카드를 길게 누른 뒤 끌면 돼요. 카드를 누르면 이름·사진·가격·메모를 고칠 수 있고, 티어 이름 칸을 누르면 이름과 색을 바꿀 수 있어요.</p>
+  <p class="hint"><button type="button" id="logout" class="lnk" hidden>로그아웃</button></p>
 </main>
 
 <style>
@@ -327,7 +331,7 @@ function render(){
   $('#board').innerHTML=tiers.map(t=>`<div class="row"><button type="button" class="lab" data-tid="${esc(t.id)}" style="background:${hex(t.color,'#cfcfcf')}" aria-label="${esc(t.name)} 티어 편집">${esc(t.name)}</button><div class="zone" data-t="${esc(t.id)}">${list(t.id).map(card).join('')}</div></div>`).join('');
   const p=list('');
   $('#pool').innerHTML=p.map(card).join('')||(mode==='signedout'?'<p class="empty">Google로 로그인하면 내 위스키 목록이 나와요.</p>':mode==='denied'?'<p class="empty">이 모임은 링크 편집이 꺼져 있거나 없어진 모임이에요. 초대받았다면 Google로 로그인해 주세요.</p>':mode==='loading'?'<p class="empty">불러오는 중…</p>':items.size?'<p class="empty">모든 병이 자리를 찾았어요.</p>':scope.t==='board'?'<p class="empty">아직 위스키가 없어요. ‘+ 위스키 추가’로 같이 마신 위스키를 넣어 보세요.</p>':(email===OWNER?'<p class="empty">아직 위스키가 없어요. <button type="button" class="btn pri" id="seedBtn">내 위스키 47병 불러오기</button> 또는 ‘+ 위스키 추가’로 시작하세요.</p>':'<p class="empty">나만 보는 개인 리스트예요. ‘+ 위스키 추가’로 시작하세요. 친구들과 같이 보는 건 모임 탭이에요.</p>'));
-  for(const b of ['add','fill','reset'])$('#'+b).disabled=mode!=='db';
+  for(const b of ['add','add2','fill','reset'])$('#'+b).disabled=mode!=='db';
   $('#pc').textContent=p.length?p.length+'병':'';
   $('#stat').textContent=mode==='signedout'?'로그인이 필요해요':mode==='loading'?'불러오는 중…':`${items.size}병 · 티어에 놓인 병 ${items.size-p.length} · 미분류 ${p.length}`;
   const miss=[...items.values()].filter(w=>!srcOf(w)).length;
@@ -889,6 +893,7 @@ document.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&!open&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();undo()}
 });
 $('#add').addEventListener('click',()=>openItem(null));
+$('#add2').addEventListener('click',()=>openItem(null));
 $('#undo').addEventListener('click',undo);
 $('#reset').addEventListener('click',e=>arm(e.currentTarget,'한 번 더 누르면 초기화',()=>{
   const ch=[...items.values()].filter(w=>tierOf(w)).map(w=>({id:w.id,after:{...w,tier:''}}));
